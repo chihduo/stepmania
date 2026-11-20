@@ -206,3 +206,7 @@ Reproduce Options → Profiles → Edit with an isolated synthetic profile. Adap
 Completed: the editor wrapper recolors labels, values, keypad, cursors and inactive-menu overlay, identifies the profile, and leaves the fallback handlers intact. Native widescreen/4:3 input, cancellation, save/reload and identity/song-count checks pass. Final theme files, guide and unedited screenshot are ready for selective promotion.
 
 Completed selective release: main `8a3eb2fbff` contains the verified runtime wrapper, metrics, user guide, final native screenshot and manifest from `1a2637a9ca`. All five promoted paths match exactly and main passes the focused theme check and new runtime/capture hashes. Reconciled this release while preserving feature-only material. Windows builds remain deferred.
+
+## Upload menu selection without a marker
+
+Completed the requested preview: remove the engine's `>` prefix and match the title menu's default shadow, retaining its font, focus sizes and colors. The development [preview and recipe](dashboard-menu/README.md) include 16:9 and 4:3 captures using the existing executable. All five selection states match the title text geometry and colors; the focused theme check passes. No executable was created. Keep this revision on the feature branch for preview review; promote the two runtime paths and refresh release metadata when adopting it on main.
