@@ -48,8 +48,12 @@ t[#t+1] = LoadFont("Common Normal") .. {
 		self:xy(SCREEN_RIGHT-16, SCREEN_BOTTOM-40):halign(1):zoom(0.45):shadowlength(1)
 	end,
 	OnCommand=function(self)
-		if GAMESTATE:IsCourseMode() then self:settext("") return end
-		local hint = "Shift+F10  Dancer demo"
+		local screen = SCREENMAN:GetTopScreen()
+		if GAMESTATE:IsCourseMode() or not screen or not screen.GetFootnotesShortcut then
+			self:settext("")
+			return
+		end
+		local hint = screen:GetFootnotesShortcut() .. "  Dancer demo"
 		if #GAMESTATE:GetEnabledPlayers() == 1 then hint = "F10  Replays     " .. hint end
 		self:settext(hint)
 	end,

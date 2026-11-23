@@ -26,7 +26,7 @@
 REGISTER_SCREEN_CLASS(ScreenFootnotes);
 
 namespace {
-Preference<bool> g_DancerAboveArrows("FootnotesDancerAboveArrows", false);
+Preference<bool> g_DancerAboveArrows("FootnotesDancerAboveArrows", true);
 
 bool CursorIn(const RectF& bounds)
 {

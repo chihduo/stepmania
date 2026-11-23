@@ -59,9 +59,9 @@ See [dashboard setup and history preservation](Docs/DashboardUpload.md).
 
 ## Watch the dancer
 
-On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easier chart or **Down twice** for a harder one. Press **Shift+F10** to watch. Playback starts one second before the first step.
+On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easier chart or **Down twice** for a harder one. Press **D** to watch. If **D** is mapped to a game control, use **Shift+F10**, as shown on the wheel. Playback starts one second before the first step.
 
-By default, the demo shows scrolling arrows on the left and the dancer on the right. Press **L** or click **Stack above arrows** to center the dancer over the receptors, as in Footnotes. You can switch layouts while playing or paused. StepMania remembers your choice for the next demo.
+By default, the dancer appears centered above the scrolling arrows. Press **L** or click **Show side by side** to put the arrows on the left and the dancer on the right. You can switch layouts while playing or paused. StepMania remembers your choice for the next demo.
 
 The arrows use your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. The dancer’s shoes and pad panels show where each foot lands. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
 
@@ -76,9 +76,9 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | Home | Restore the rear 45-degree view |
 | Esc or the pad’s Back button | Return to the same song and difficulty |
 
-| Side by side | Dancer above arrows |
+| Dancer above arrows (default) | Side by side |
 | --- | --- |
-| ![Springtime paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) | ![The same step paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) |
+| ![Springtime paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) | ![The same step paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) |
 
 ## Record and replay
 

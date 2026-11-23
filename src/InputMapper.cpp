@@ -910,8 +910,13 @@ void InputMapper::UpdateTempDItoGI()
  // return true if there is a mapping from device to pad
 bool InputMapper::DeviceToGame( const DeviceInput &DeviceI, GameInput& GameI ) const
 {
-	GameI = g_tempDItoGI[DeviceI];
-	return GameI.controller != GameController_Invalid;
+	const auto mapping = g_tempDItoGI.find(DeviceI);
+	if(mapping == g_tempDItoGI.end()) {
+		GameI.MakeInvalid();
+		return false;
+	}
+	GameI = mapping->second;
+	return true;
 }
 
 // return true if there is a mapping from pad to device
