@@ -13,8 +13,9 @@ class Steps;
 class FootnotesNoteField : public Actor
 {
 public:
-	FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& bounds);
+	FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& sideBounds);
 	~FootnotesNoteField() override;
+	void SetLayout(const RectF& bounds, bool dancerAbove);
 	void Sample(float second, float delta);
 protected:
 	void DrawPrimitives() override;
@@ -39,6 +40,7 @@ private:
 	bool m_ComboPerRow;
 	int m_ComboCount = 0, m_LastComboRow = -1;
 	TapNoteScore m_Score;
+	float m_StandardY, m_ReverseY; // Receptor offsets in the native note field.
 	float m_Second = -FLT_MAX;
 };
 #endif

@@ -61,19 +61,24 @@ See [dashboard setup and history preservation](Docs/DashboardUpload.md).
 
 On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easier chart or **Down twice** for a harder one. Press **Shift+F10** to watch. Playback starts one second before the first step.
 
-On the left, the gameplay arrows scroll toward the receptors in your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. On the right, the dancer’s shoes and pad panels show where each foot lands. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
+By default, the demo shows scrolling arrows on the left and the dancer on the right. Press **L** or click **Stack above arrows** to center the dancer over the receptors, as in Footnotes. You can switch layouts while playing or paused. StepMania remembers your choice for the next demo.
+
+The arrows use your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. The dancer’s shoes and pad panels show where each foot lands. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
 
 Dance Single, Dance Double, Pump Single and Pump Double are supported. When two players are joined, the demo follows the difficulty selected by the player who joined first.
 
 | Control | Action |
 | --- | --- |
 | Start or Space | Pause, resume, or replay after the dancer returns to center |
-| Drag on the dancer side with the left mouse button | Rotate around the pad |
-| Mouse wheel over the dancer side | Zoom the dancer in or out |
+| L, the pad’s Select button, or the layout button in the upper right | Switch between side by side and dancer above arrows |
+| Drag on the dancer with the left mouse button | Rotate around the pad |
+| Mouse wheel over the dancer | Zoom the dancer in or out |
 | Home | Restore the rear 45-degree view |
 | Esc or the pad’s Back button | Return to the same song and difficulty |
 
-![Scrolling arrows and the Footnotes dancer side by side on the Challenge chart of Springtime](Docs/media/footnotes-dancer.png)
+| Side by side | Dancer above arrows |
+| --- | --- |
+| ![Springtime paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) | ![The same step paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) |
 
 ## Record and replay
 

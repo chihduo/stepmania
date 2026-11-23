@@ -27,14 +27,14 @@ public:
 	void Orbit(float azimuth, float elevation);
 	void Zoom(float factor);
 	void ResetCamera();
-	void SetViewport(const RectF& bounds);
+	void SetViewport(const RectF& bounds, const RectF& noteBounds);
 protected:
 	void DrawPrimitives() override;
 private:
 	struct Session;
 	std::unique_ptr<Session> m_Session;
 	RectF m_Viewport;
-	std::unique_ptr<Quad> m_LeftMask;
+	std::unique_ptr<Quad> m_NoteFieldMask;
 	float m_Azimuth, m_Elevation, m_Zoom;
 };
 #endif

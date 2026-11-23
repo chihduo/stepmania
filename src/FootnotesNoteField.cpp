@@ -11,7 +11,7 @@
 #include "Style.h"
 #include "ThemeManager.h"
 
-FootnotesNoteField::FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& bounds):
+FootnotesNoteField::FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& sideBounds):
 	m_Timing(*steps.GetTimingData()), m_ComboPerRow(THEME->GetMetricB("Gameplay", "ComboIsPerRow"))
 {
 	const Style& style = *GAMESTATE->GetCurrentStyle(pn);
@@ -44,15 +44,15 @@ FootnotesNoteField::FootnotesNoteField(Steps& steps, PlayerNumber pn, const Rect
 		return a.release < b.release;
 	});
 
-	const float zoom = std::min(1.f, (bounds.GetWidth() - 20) / style.GetWidth(pn));
-	const float heightScale = bounds.GetHeight() / SCREEN_HEIGHT;
-	const float standard = THEME->GetMetricF("Player", "ReceptorArrowsYStandard") * heightScale;
-	const float reverse = THEME->GetMetricF("Player", "ReceptorArrowsYReverse") * heightScale;
-	m_Field.Init(&m_Player, (reverse - standard) / zoom, false);
-	m_Field.SetXY(bounds.GetCenterX(), bounds.GetCenterY() + (standard + reverse) / 2);
-	m_Field.SetZoom(zoom);
+	// Load the skin once at the side-by-side geometry. Moving this live field
+	// between panes preserves receptor animations, held notes and judgments.
+	const float sideZoom = std::min(1.f, (sideBounds.GetWidth() - 20) / style.GetWidth(pn));
+	const float heightScale = sideBounds.GetHeight() / (SCREEN_HEIGHT * sideZoom);
+	m_StandardY = THEME->GetMetricF("Player", "ReceptorArrowsYStandard") * heightScale;
+	m_ReverseY = THEME->GetMetricF("Player", "ReceptorArrowsYReverse") * heightScale;
+	m_Field.Init(&m_Player, m_ReverseY - m_StandardY, false);
 	const int before = std::max(THEME->GetMetricI("Player", "DrawDistanceBeforeTargetsPixels"),
-		int(std::ceil(bounds.GetHeight() / zoom)));
+		int(std::ceil(sideBounds.GetHeight() / sideZoom)));
 	m_Field.Load(&m_Notes, THEME->GetMetricI("Player", "DrawDistanceAfterTargetsPixels"), before);
 
 	m_Score = GAMESTATE->GetCurrentGame()->MapTapNoteScore(TNS_W1);
@@ -68,20 +68,7 @@ FootnotesNoteField::FootnotesNoteField(Steps& steps, PlayerNumber pn, const Rect
 	}
 	m_Judgment->AddCommand("Hit", THEME->GetMetricA("Judgment", "Judgment" + TapNoteScoreToString(m_Score) + "Command"));
 	m_Judgment->SetVisible(false);
-	// Keep feedback behind the receptors, leaving the incoming notes unobstructed.
-	const auto& options = m_Player.m_PlayerOptions.GetCurrent();
-	bool allUp = true, allDown = true;
-	for(int col = 0; col < m_Notes.GetNumTracks(); ++col) {
-		const float reversed = options.GetReversePercentForColumn(col);
-		allUp &= reversed < .5f;
-		allDown &= reversed > .5f;
-	}
-	float feedbackY = bounds.GetCenterY(); // Mixed scroll directions share the center.
-	if(allUp) feedbackY = (bounds.top + bounds.GetCenterY() + standard) / 2;
-	if(allDown) feedbackY = (bounds.bottom + bounds.GetCenterY() + reverse) / 2;
 	m_Combo->SetY(40);
-	m_Feedback.SetXY(bounds.GetCenterX(), feedbackY - 20 * zoom);
-	m_Feedback.SetZoom(zoom);
 	m_Feedback.AddChild(m_Judgment);
 	m_Feedback.AddChild(m_Combo);
 	m_Feedback.PlayCommand("On");
@@ -92,6 +79,52 @@ FootnotesNoteField::~FootnotesNoteField()
 	m_Timing.ReleaseLookup();
 	// NoteField installs its options in ArrowEffects when updating and drawing.
 	ArrowEffects::SetCurrentOptions(&GAMESTATE->m_pPlayerState[m_Player.m_PlayerNumber]->m_PlayerOptions.GetCurrent());
+}
+
+void FootnotesNoteField::SetLayout(const RectF& bounds, bool dancerAbove)
+{
+	const PlayerNumber pn = m_Player.m_PlayerNumber;
+	const float laneWidth = GAMESTATE->GetCurrentStyle(pn)->GetWidth(pn);
+	const float centerX = bounds.GetCenterX(), centerY = bounds.GetCenterY();
+	const auto& options = m_Player.m_PlayerOptions.GetCurrent();
+	bool allUp = true, allDown = true;
+	for(int col = 0; col < m_Notes.GetNumTracks(); ++col) {
+		const float reversed = options.GetReversePercentForColumn(col);
+		allUp &= reversed < .5f;
+		allDown &= reversed > .5f;
+	}
+
+	float zoom, fieldY, feedbackX, feedbackY, feedbackZoom;
+	if(dancerAbove) {
+		// Leave room beside the columns for feedback and below the pad for a full receptor.
+		const float span = m_ReverseY - m_StandardY;
+		zoom = std::min({1.f, bounds.GetWidth() * .66f / laneWidth,
+			(bounds.GetHeight() - 24) / (fabsf(span) + ARROW_SIZE)});
+		const float inset = 12 + ARROW_SIZE * zoom / 2;
+		fieldY = feedbackY = centerY;
+		if(allUp) {
+			feedbackY = bounds.top + inset;
+			fieldY = feedbackY + span * zoom / 2;
+		} else if(allDown) {
+			feedbackY = bounds.bottom - inset;
+			fieldY = feedbackY - span * zoom / 2;
+		}
+		const float gutter = (bounds.GetWidth() - laneWidth * zoom) / 2;
+		feedbackX = bounds.left + gutter / 2;
+		feedbackZoom = std::min(zoom, (gutter - 12) / std::max(200.f, m_Judgment->GetUnzoomedWidth()));
+	} else {
+		zoom = std::min(1.f, (bounds.GetWidth() - 20) / laneWidth);
+		fieldY = centerY + (m_StandardY + m_ReverseY) * zoom / 2;
+		feedbackX = centerX;
+		feedbackY = centerY;
+		if(allUp) feedbackY = (bounds.top + centerY + m_StandardY * zoom) / 2;
+		if(allDown) feedbackY = (bounds.bottom + centerY + m_ReverseY * zoom) / 2;
+		feedbackZoom = zoom;
+	}
+	m_Field.SetXY(centerX, fieldY);
+	m_Field.SetZoom(zoom);
+	m_Feedback.SetXY(feedbackX, feedbackY - 20 * feedbackZoom);
+	m_Feedback.SetZoom(feedbackZoom);
 }
 
 void FootnotesNoteField::ResetHits()

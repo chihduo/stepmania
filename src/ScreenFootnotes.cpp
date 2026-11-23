@@ -26,6 +26,16 @@
 REGISTER_SCREEN_CLASS(ScreenFootnotes);
 
 namespace {
+Preference<bool> g_DancerAboveArrows("FootnotesDancerAboveArrows", false);
+
+bool CursorIn(const RectF& bounds)
+{
+	const auto& mode = DISPLAY->GetActualVideoModeParams();
+	const float x = INPUTFILTER->GetCursorX() * SCREEN_WIDTH / std::max(1, mode.windowWidth);
+	const float y = INPUTFILTER->GetCursorY() * SCREEN_HEIGHT / std::max(1, mode.windowHeight);
+	return x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
+}
+
 bool LoadChartAudio(Steps& steps, RageSound& music)
 {
 	const Song& song = *steps.m_pSong;
@@ -100,43 +110,92 @@ Steps* ScreenFootnotes::SelectedSteps()
 void ScreenFootnotes::Init()
 {
 	ScreenWithMenuElements::Init();
-	const float header = SCREEN_TOP + 54, footer = SCREEN_BOTTOM - 28, cues = footer - 46;
-	m_FieldBounds = RectF(SCREEN_LEFT, header, SCREEN_CENTER_X, footer);
-	const RectF dancerBounds(SCREEN_CENTER_X, header, SCREEN_RIGHT, cues);
-	const RageColor left(.035f, .055f, .085f, 1), right(.05f, .08f, .12f, 1);
-	auto panel = [this](Quad& quad, const RectF& bounds, RageColor color, int order) {
-		quad.StretchTo(bounds);
+	const float header = SCREEN_TOP + 54, footer = SCREEN_BOTTOM - 28;
+	m_SideNoteBounds = RectF(SCREEN_LEFT, header, SCREEN_CENTER_X, footer);
+	const float buttonWidth = std::min(166.f, SCREEN_WIDTH * .24f);
+	m_LayoutButtonBounds = RectF(SCREEN_RIGHT - 10 - buttonWidth, SCREEN_TOP + 9, SCREEN_RIGHT - 10, header - 9);
+
+	const RageColor fieldColor(.035f, .055f, .085f, 1), dancerColor(.05f, .08f, .12f, 1);
+	auto panel = [this](Quad& quad, RageColor color, int order) {
 		quad.SetDiffuse(color);
 		quad.SetDrawOrder(order);
 		AddChild(&quad);
 	};
-	panel(m_Backdrop, FullScreenRectF, left, 1000);
-	panel(m_DancerBackdrop, RectF(SCREEN_CENTER_X, SCREEN_TOP, SCREEN_RIGHT, SCREEN_BOTTOM), right, 1002);
-	m_Dancer.SetViewport(dancerBounds);
+	panel(m_Backdrop, fieldColor, 1000);
+	m_Backdrop.StretchTo(FullScreenRectF);
+	panel(m_DancerBackdrop, dancerColor, 1002);
 	m_Dancer.SetDrawOrder(1003);
 	AddChild(&m_Dancer);
-	panel(m_Header, RectF(SCREEN_LEFT, SCREEN_TOP, SCREEN_RIGHT, header), left, 1004);
-	panel(m_Footer, RectF(SCREEN_LEFT, footer, SCREEN_RIGHT, SCREEN_BOTTOM), left, 1004);
-	panel(m_CueBackdrop, RectF(SCREEN_CENTER_X, cues, SCREEN_RIGHT, footer), right, 1004);
-	panel(m_Divider, RectF(SCREEN_CENTER_X - .5f, header, SCREEN_CENTER_X + .5f, footer),
-		RageColor(.16f, .22f, .27f, 1), 1004);
-	auto label = [this](BitmapText& text, float x, float y, float width, float zoom, RageColor color) {
+	panel(m_Header, fieldColor, 1004);
+	m_Header.StretchTo(RectF(SCREEN_LEFT, SCREEN_TOP, SCREEN_RIGHT, header));
+	panel(m_Footer, fieldColor, 1004);
+	m_Footer.StretchTo(RectF(SCREEN_LEFT, footer, SCREEN_RIGHT, SCREEN_BOTTOM));
+	panel(m_CueBackdrop, dancerColor, 1004);
+	panel(m_Divider, RageColor(.16f, .22f, .27f, 1), 1004);
+	panel(m_LayoutButton, RageColor(.12f, .20f, .26f, 1), 1004);
+	m_LayoutButton.StretchTo(m_LayoutButtonBounds);
+
+	auto label = [this](BitmapText& text, float zoom, RageColor color) {
 		text.LoadFromFont(THEME->GetPathF("Common", "Normal"));
-		text.SetXY(x, y);
 		text.SetZoom(zoom);
-		text.SetMaxWidth((width - 24) / zoom);
 		text.SetDiffuse(color);
 		text.SetShadowLength(1);
 		text.SetDrawOrder(1005);
 		AddChild(&text);
 	};
 	const RageColor white(1, 1, 1, 1), muted(.72f, .82f, .86f, 1);
-	label(m_Title, SCREEN_CENTER_X, SCREEN_TOP + 20, SCREEN_WIDTH, .85f, white);
-	label(m_Chart, SCREEN_CENTER_X, SCREEN_TOP + 41, SCREEN_WIDTH, .53f, muted);
-	label(m_Cue, dancerBounds.GetCenterX(), cues + 14, dancerBounds.GetWidth(), .82f, white);
-	label(m_Warning, dancerBounds.GetCenterX(), cues + 34, dancerBounds.GetWidth(), .55f, RageColor(1, .77f, .35f, 1));
-	label(m_Help, SCREEN_CENTER_X, SCREEN_BOTTOM - 14, SCREEN_WIDTH, .60f, muted);
+	const float titleWidth = 2 * (m_LayoutButtonBounds.left - SCREEN_CENTER_X - 12);
+	label(m_Title, .85f, white);
+	m_Title.SetXY(SCREEN_CENTER_X, SCREEN_TOP + 20);
+	m_Title.SetMaxWidth(titleWidth / m_Title.GetZoom());
+	label(m_Chart, .53f, muted);
+	m_Chart.SetXY(SCREEN_CENTER_X, SCREEN_TOP + 41);
+	m_Chart.SetMaxWidth(titleWidth / m_Chart.GetZoom());
+	label(m_Cue, .82f, white);
+	label(m_Warning, .55f, RageColor(1, .77f, .35f, 1));
+	label(m_Help, .60f, muted);
+	m_Help.SetXY(SCREEN_CENTER_X, SCREEN_BOTTOM - 14);
+	m_Help.SetMaxWidth((SCREEN_WIDTH - 24) / m_Help.GetZoom());
+	label(m_LayoutLabel, .65f, white);
+	m_LayoutLabel.SetXY(m_LayoutButtonBounds.GetCenterX(), m_LayoutButtonBounds.GetCenterY());
+	m_LayoutLabel.SetMaxWidth((buttonWidth - 16) / m_LayoutLabel.GetZoom());
+	ApplyLayout();
 	SortByDrawOrder();
+}
+
+void ScreenFootnotes::ApplyLayout()
+{
+	const bool above = g_DancerAboveArrows.Get();
+	RectF notes = m_SideNoteBounds;
+	RectF dancer(notes.right, notes.top, SCREEN_RIGHT, notes.bottom);
+	if(above) {
+		dancer.left = SCREEN_LEFT;
+		dancer.bottom = dancer.top + .38f * SCREEN_HEIGHT; // Footnotes practice layout.
+		notes.top = dancer.bottom;
+		notes.right = SCREEN_RIGHT;
+		m_Divider.StretchTo(RectF(notes.left, notes.top - .5f, notes.right, notes.top + .5f));
+	} else {
+		m_Divider.StretchTo(RectF(notes.right - .5f, notes.top, notes.right + .5f, notes.bottom));
+	}
+	m_DancerBackdrop.StretchTo(dancer);
+	m_DancerBounds = dancer;
+	m_DancerBounds.bottom -= 46;
+	m_Dancer.SetViewport(m_DancerBounds, notes);
+	const float cues = m_DancerBounds.bottom;
+	m_CueBackdrop.StretchTo(RectF(dancer.left, cues, dancer.right, dancer.bottom));
+	m_Cue.SetXY(dancer.GetCenterX(), cues + 14);
+	m_Cue.SetMaxWidth((dancer.GetWidth() - 24) / m_Cue.GetZoom());
+	m_Warning.SetXY(dancer.GetCenterX(), cues + 34);
+	m_Warning.SetMaxWidth((dancer.GetWidth() - 24) / m_Warning.GetZoom());
+	m_LayoutLabel.SetText(above ? "Show side by side   [L]" : "Stack above arrows   [L]");
+	if(m_Field) m_Field->SetLayout(notes, above);
+}
+
+void ScreenFootnotes::ToggleLayout()
+{
+	m_Dragging = false;
+	g_DancerAboveArrows.Set(!g_DancerAboveArrows.Get());
+	ApplyLayout();
 }
 
 void ScreenFootnotes::BeginScreen()
@@ -165,9 +224,10 @@ void ScreenFootnotes::BeginScreen()
 	m_WheelSecond = GAMESTATE->m_Position.m_fMusicSeconds;
 	m_WheelUsesStepTiming = GAMESTATE->m_bIsUsingStepTiming;
 	GAMESTATE->m_bIsUsingStepTiming = true;
-	m_Field.reset(new FootnotesNoteField(*steps, pn, m_FieldBounds));
+	m_Field.reset(new FootnotesNoteField(*steps, pn, m_SideNoteBounds));
 	m_Field->SetDrawOrder(1001);
 	AddChild(m_Field.get());
+	ApplyLayout();
 	SortByDrawOrder();
 	m_Rate = GAMESTATE->m_SongOptions.GetCurrent().m_fMusicRate;
 	m_Dancer.ResetCamera();
@@ -253,28 +313,34 @@ bool ScreenFootnotes::InputShortcut(const InputEventPlus& input)
 	const auto key = input.DeviceI.button;
 	if(input.DeviceI.device == DEVICE_MOUSE || input.MenuI != GameButton_Invalid ||
 		(input.DeviceI.device == DEVICE_KEYBOARD && (key == KEY_ESC || key == KEY_SPACE ||
-		key == KEY_ENTER || key == KEY_HOME || key == KEY_F10))) return Input(input);
+		key == KEY_ENTER || key == KEY_HOME || key == KEY_Cl || key == KEY_F10))) return Input(input);
 	return false;
 }
 
 bool ScreenFootnotes::Input(const InputEventPlus& input)
 {
+	if(m_Leaving) return true;
 	const bool keyboard = input.DeviceI.device == DEVICE_KEYBOARD;
+	const bool mouse = input.DeviceI.device == DEVICE_MOUSE;
 	const auto button = input.DeviceI.button;
-	const bool overDancer = input.DeviceI.device == DEVICE_MOUSE &&
-		INPUTFILTER->GetCursorX() >= DISPLAY->GetActualVideoModeParams().windowWidth * .5f;
-	if(input.DeviceI.device == DEVICE_MOUSE && button == MOUSE_LEFT) {
-		if(input.type == IET_FIRST_PRESS && overDancer) {
-			m_Dragging = true;
-			m_DragX = INPUTFILTER->GetCursorX(); m_DragY = INPUTFILTER->GetCursorY();
+	const bool overDancer = mouse && CursorIn(m_DancerBounds);
+	if(mouse && button == MOUSE_LEFT) {
+		if(input.type == IET_FIRST_PRESS) {
+			if(CursorIn(m_LayoutButtonBounds)) ToggleLayout();
+			else if(overDancer) {
+				m_Dragging = true;
+				m_DragX = INPUTFILTER->GetCursorX(); m_DragY = INPUTFILTER->GetCursorY();
+			}
 		} else if(input.type == IET_RELEASE) m_Dragging = false;
 		return true;
 	}
-	if(input.type != IET_FIRST_PRESS || m_Leaving) return true;
+	if(input.type != IET_FIRST_PRESS) return true;
 	if((keyboard && button == KEY_ESC) || input.MenuI == GAME_BUTTON_BACK) {
 		m_Leaving = true;
 		SCREENMAN->PopTopScreen(SM_None);
-	} else if(input.DeviceI.device == DEVICE_MOUSE) {
+	} else if((keyboard && button == KEY_Cl) || input.MenuI == GAME_BUTTON_SELECT) {
+		ToggleLayout();
+	} else if(mouse) {
 		if(overDancer && button == MOUSE_WHEELUP) m_Dancer.Zoom(1.15f);
 		if(overDancer && button == MOUSE_WHEELDOWN) m_Dancer.Zoom(1/1.15f);
 	} else if(keyboard && button == KEY_HOME) m_Dancer.ResetCamera();

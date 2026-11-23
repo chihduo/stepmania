@@ -290,16 +290,17 @@ const RString& FootnotesDancer::Error() const { return m_Session->error; }
 const RString& FootnotesDancer::Coaching() const { return m_Session->coaching; }
 const RString& FootnotesDancer::Warning() const { return m_Session->warning; }
 
-void FootnotesDancer::SetViewport(const RectF& bounds)
+void FootnotesDancer::SetViewport(const RectF& bounds, const RectF& noteBounds)
 {
 	m_Viewport = bounds;
-	// The note field has already been drawn. Mask its half of the depth buffer
-	// so that even a close-up of the model cannot cover the arrows.
-	m_LeftMask.reset(new Quad);
-	m_LeftMask->StretchTo(RectF(SCREEN_LEFT, SCREEN_TOP, bounds.left, SCREEN_BOTTOM));
-	m_LeftMask->SetZ(999);
-	m_LeftMask->SetBlendMode(BLEND_NO_EFFECT);
-	m_LeftMask->SetUseZBuffer(true);
+	// Keep even a close-up of the dancer out of the note field already on screen.
+	if(!m_NoteFieldMask) {
+		m_NoteFieldMask.reset(new Quad);
+		m_NoteFieldMask->SetZ(999);
+		m_NoteFieldMask->SetBlendMode(BLEND_NO_EFFECT);
+		m_NoteFieldMask->SetUseZBuffer(true);
+	}
+	m_NoteFieldMask->StretchTo(noteBounds);
 }
 
 void FootnotesDancer::ResetCamera() { m_Azimuth = 0; m_Elevation = PI / 4; m_Zoom = 1; }
@@ -312,7 +313,7 @@ void FootnotesDancer::Zoom(float factor) { m_Zoom = clamp(m_Zoom * factor, .55f,
 
 void FootnotesDancer::DrawPrimitives()
 {
-	if(!m_LeftMask || !m_Session || !m_Session->complete || m_Session->transforms.empty()) return;
+	if(!m_NoteFieldMask || !m_Session || !m_Session->complete || m_Session->transforms.empty()) return;
 	auto& s = *m_Session;
 	const float ca = cosf(m_Azimuth), sa = sinf(m_Azimuth);
 	const float ce = cosf(m_Elevation), se = sinf(m_Elevation);
@@ -347,7 +348,7 @@ void FootnotesDancer::DrawPrimitives()
 	DISPLAY->LoadMenuPerspective(0, SCREEN_WIDTH, SCREEN_HEIGHT, centerX, centerY);
 	DISPLAY->SetZWrite(true);
 	DISPLAY->ClearZBuffer();
-	m_LeftMask->Draw();
+	m_NoteFieldMask->Draw();
 	DISPLAY->SetZBias(0);
 	DISPLAY->ClearAllTextures();
 	DISPLAY->SetCullMode(CULL_NONE);
