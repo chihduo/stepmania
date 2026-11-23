@@ -8,6 +8,8 @@
 #include "RageSound.h"
 
 class Steps;
+struct Style;
+class FootnotesNoteField;
 
 class FootnotesPlaybackClock
 {
@@ -22,9 +24,11 @@ class ScreenFootnotes : public ScreenWithMenuElements
 {
 public:
 	static Steps* SelectedSteps();
+	~ScreenFootnotes() override;
 	void Init() override;
 	void BeginScreen() override;
 	void EndScreen() override;
+	void HandleScreenMessage(const ScreenMessage message) override;
 	void Update(float delta) override;
 	bool InputShortcut(const InputEventPlus& input) override;
 	bool Input(const InputEventPlus& input) override;
@@ -33,7 +37,12 @@ private:
 	void Play();
 	void Fail(const RString& message);
 	void RefreshHelp();
-	Quad m_Backdrop;
+	RectF m_FieldBounds;
+	Quad m_Backdrop, m_DancerBackdrop, m_Header, m_Footer, m_CueBackdrop, m_Divider;
+	std::unique_ptr<FootnotesNoteField> m_Field;
+	const Style* m_WheelStyle = nullptr;
+	bool m_StyleChanged = false, m_WheelUsesStepTiming = true;
+	float m_WheelSecond = 0;
 	BitmapText m_Title, m_Chart, m_Cue, m_Warning, m_Help;
 	FootnotesDancer m_Dancer;
 	RageSound m_Music;

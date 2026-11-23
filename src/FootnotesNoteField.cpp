@@ -1,0 +1,180 @@
+#include "global.h"
+#include "FootnotesNoteField.h"
+#include "ArrowEffects.h"
+#include "Game.h"
+#include "GameState.h"
+#include "LuaManager.h"
+#include "Player.h"
+#include "ScreenDimensions.h"
+#include "Sprite.h"
+#include "Steps.h"
+#include "Style.h"
+#include "ThemeManager.h"
+
+FootnotesNoteField::FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& bounds):
+	m_Timing(*steps.GetTimingData()), m_ComboPerRow(THEME->GetMetricB("Gameplay", "ComboIsPerRow"))
+{
+	const Style& style = *GAMESTATE->GetCurrentStyle(pn);
+	m_Player.m_PlayerOptions = GAMESTATE->m_pPlayerState[pn]->m_PlayerOptions;
+	m_Player.SetPlayerNumber(pn);
+	m_Player.m_fReadBPM = Player::GetReadBPM(pn);
+	m_Player.m_Position.Reset();
+	m_Timing.PrepareLookup();
+
+	NoteData original;
+	steps.GetNoteData(original);
+	style.GetTransformedNoteDataForStyle(pn, original, m_Notes);
+	Player::CacheNoteFieldData(&m_Player, m_Notes);
+	m_HeldRows.assign(m_Notes.GetNumTracks(), -1);
+	for(auto it = m_Notes.GetTapNoteRangeAllTracks(0, MAX_NOTE_ROW); !it.IsAtEnd(); ++it) {
+		const int row = it.Row(), col = it.Track();
+		if(!m_Timing.IsJudgableAtRow(row)) continue;
+		switch(it->type) {
+			case TapNoteType_HoldHead:
+				m_Events.push_back({m_Timing.GetElapsedTimeFromBeat(NoteRowToBeat(row + it->iDuration)), row, col, true});
+				break;
+			case TapNoteType_Tap: case TapNoteType_Lift: case TapNoteType_Attack: break;
+			default: continue;
+		}
+		m_Events.push_back({m_Timing.GetElapsedTimeFromBeat(NoteRowToBeat(row)), row, col, false});
+	}
+	std::stable_sort(m_Events.begin(), m_Events.end(), [](const Event& a, const Event& b) {
+		if(a.second != b.second) return a.second < b.second;
+		if(a.row != b.row) return a.row < b.row; // End an older hold before the next head.
+		return a.release < b.release;
+	});
+
+	const float zoom = std::min(1.f, (bounds.GetWidth() - 20) / style.GetWidth(pn));
+	const float heightScale = bounds.GetHeight() / SCREEN_HEIGHT;
+	const float standard = THEME->GetMetricF("Player", "ReceptorArrowsYStandard") * heightScale;
+	const float reverse = THEME->GetMetricF("Player", "ReceptorArrowsYReverse") * heightScale;
+	m_Field.Init(&m_Player, (reverse - standard) / zoom, false);
+	m_Field.SetXY(bounds.GetCenterX(), bounds.GetCenterY() + (standard + reverse) / 2);
+	m_Field.SetZoom(zoom);
+	const int before = std::max(THEME->GetMetricI("Player", "DrawDistanceBeforeTargetsPixels"),
+		int(std::ceil(bounds.GetHeight() / zoom)));
+	m_Field.Load(&m_Notes, THEME->GetMetricI("Player", "DrawDistanceAfterTargetsPixels"), before);
+
+	m_Score = GAMESTATE->GetCurrentGame()->MapTapNoteScore(TNS_W1);
+	if(m_Score == TNS_W1 && !GAMESTATE->ShowW1()) m_Score = TNS_W2;
+	LuaThreadVariable player("Player", LuaReference::Create(pn));
+	LuaThreadVariable multiPlayer("MultiPlayer", LuaReference::Create(MultiPlayer_Invalid));
+	m_Combo.Load(THEME->GetPathG("Player", "combo"));
+	m_Judgment.Load(THEME->GetPathG("Judgment", "Normal"));
+	if(auto* sprite = dynamic_cast<Sprite*>(&*m_Judgment)) {
+		sprite->StopAnimating();
+		const int frame = int(TNS_W1) - int(m_Score);
+		sprite->SetState(std::min(sprite->GetNumStates() - 1, frame * (sprite->GetNumStates() == 12 ? 2 : 1)));
+	}
+	m_Judgment->AddCommand("Hit", THEME->GetMetricA("Judgment", "Judgment" + TapNoteScoreToString(m_Score) + "Command"));
+	m_Judgment->SetVisible(false);
+	// Keep feedback behind the receptors, leaving the incoming notes unobstructed.
+	const auto& options = m_Player.m_PlayerOptions.GetCurrent();
+	bool allUp = true, allDown = true;
+	for(int col = 0; col < m_Notes.GetNumTracks(); ++col) {
+		const float reversed = options.GetReversePercentForColumn(col);
+		allUp &= reversed < .5f;
+		allDown &= reversed > .5f;
+	}
+	float feedbackY = bounds.GetCenterY(); // Mixed scroll directions share the center.
+	if(allUp) feedbackY = (bounds.top + bounds.GetCenterY() + standard) / 2;
+	if(allDown) feedbackY = (bounds.bottom + bounds.GetCenterY() + reverse) / 2;
+	m_Combo->SetY(40);
+	m_Feedback.SetXY(bounds.GetCenterX(), feedbackY - 20 * zoom);
+	m_Feedback.SetZoom(zoom);
+	m_Feedback.AddChild(m_Judgment);
+	m_Feedback.AddChild(m_Combo);
+	m_Feedback.PlayCommand("On");
+}
+
+FootnotesNoteField::~FootnotesNoteField()
+{
+	m_Timing.ReleaseLookup();
+	// NoteField installs its options in ArrowEffects when updating and drawing.
+	ArrowEffects::SetCurrentOptions(&GAMESTATE->m_pPlayerState[m_Player.m_PlayerNumber]->m_PlayerOptions.GetCurrent());
+}
+
+void FootnotesNoteField::ResetHits()
+{
+	for(size_t i = 0; i < m_NextEvent; ++i) {
+		const auto& event = m_Events[i];
+		auto& note = m_Notes.FindTapNote(event.column, event.row)->second;
+		note.result = TapNoteResult();
+		note.HoldResult = HoldNoteResult();
+	}
+	std::fill(m_HeldRows.begin(), m_HeldRows.end(), -1);
+	m_NextEvent = 0;
+	m_ComboCount = 0;
+	m_LastComboRow = -1;
+	m_Judgment->FinishTweening();
+	m_Judgment->SetVisible(false);
+}
+
+void FootnotesNoteField::Apply(const Event& event, bool flash)
+{
+	auto& note = m_Notes.FindTapNote(event.column, event.row)->second;
+	if(event.release) {
+		note.HoldResult.bActive = note.HoldResult.bHeld = false;
+		note.HoldResult.hns = HNS_Held;
+		m_HeldRows[event.column] = -1;
+		if(flash) m_Field.DidHoldNote(event.column, HNS_Held, false);
+		return;
+	}
+	note.result.tns = m_Score;
+	note.result.bHidden = true;
+	if(note.type == TapNoteType_HoldHead) {
+		m_HeldRows[event.column] = event.row;
+		note.HoldResult.bActive = note.HoldResult.bHeld = true;
+	}
+	if(!m_ComboPerRow || event.row != m_LastComboRow)
+		m_ComboCount += m_Timing.GetComboAtRow(event.row);
+	m_LastComboRow = event.row;
+	if(flash) {
+		m_Field.Step(event.column, m_Score);
+		m_Field.DidTapNote(event.column, m_Score, false);
+		m_Judgment->FinishTweening();
+		m_Judgment->SetVisible(true);
+		m_Judgment->PlayCommand("Hit");
+	}
+}
+
+void FootnotesNoteField::Sample(float second, float delta)
+{
+	const int oldCombo = m_ComboCount;
+	const bool rewound = second < m_Second;
+	if(rewound) ResetHits();
+	m_Second = second;
+	m_Player.m_Position = GAMESTATE->m_pPlayerState[m_Player.m_PlayerNumber]->m_Position;
+	ArrowEffects::Update();
+	m_Field.Update(delta);
+	m_Feedback.Update(delta);
+	// Audio positions may advance by several frames at once. Flash recent hits
+	// once, and silently rebuild older hits when seeking.
+	const float flashWindow = std::max(.12f, delta) * GAMESTATE->m_SongOptions.GetCurrent().m_fMusicRate;
+	while(m_NextEvent < m_Events.size() && m_Events[m_NextEvent].second <= second) {
+		const auto& event = m_Events[m_NextEvent++];
+		Apply(event, !rewound && second - event.second <= flashWindow);
+	}
+	const int row = BeatToNoteRowNotRounded(m_Player.m_Position.m_fSongBeatVisible);
+	for(int col = 0; col < m_Notes.GetNumTracks(); ++col) {
+		const int head = m_HeldRows[col];
+		if(head < 0) continue;
+		auto& note = m_Notes.FindTapNote(col, head)->second;
+		note.HoldResult.iLastHeldRow = clamp(row, head, head + note.iDuration);
+		m_Field.SetPressed(col);
+	}
+	if(m_ComboCount != oldCombo || rewound) {
+		Message combo("Combo");
+		combo.SetParam("Player", m_Player.m_PlayerNumber);
+		combo.SetParam("Combo", m_ComboCount);
+		m_Combo->HandleMessage(combo);
+	}
+}
+
+void FootnotesNoteField::DrawPrimitives()
+{
+	if(m_Second == -FLT_MAX) return;
+	m_Field.DrawBoardPrimitive();
+	m_Field.Draw();
+	m_Feedback.Draw();
+}

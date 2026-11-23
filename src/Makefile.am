@@ -74,7 +74,7 @@ ScreenNetSelectMusic.cpp ScreenNetSelectMusic.h ScreenNetSelectBase.cpp ScreenNe
 ScreenGameplay.cpp ScreenGameplay.h \
 ScreenGameplayLesson.cpp ScreenGameplayLesson.h \
 ScreenGameplayNormal.cpp ScreenGameplayNormal.h \
-FootnotesDancer.cpp FootnotesDancer.h ScreenFootnotes.cpp ScreenFootnotes.h \
+FootnotesDancer.cpp FootnotesDancer.h FootnotesNoteField.cpp FootnotesNoteField.h ScreenFootnotes.cpp ScreenFootnotes.h \
 ScreenGameplayReplay.cpp ScreenGameplayReplay.h \
 ScreenGameplayShared.cpp ScreenGameplayShared.h \
 ScreenGameplaySyncMachine.cpp ScreenGameplaySyncMachine.h \

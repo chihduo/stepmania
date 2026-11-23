@@ -11,6 +11,7 @@
 #include "MessageManager.h"
 #include "NoteData.h"
 #include "PrefsManager.h"
+#include "PlayerState.h"
 #include "RageFileManager.h"
 #include "RageLog.h"
 #include "RageSoundReader_Chain.h"
@@ -114,11 +115,25 @@ int main(int argc, char** argv)
 	steps.SetNoteData(notes);
 
 	GAMESTATE = new GameState;
+	GAMESTATE->m_pCurGame.Set(GAMEMAN->StringToGame("dance"));
 	GAMESTATE->m_PlayMode.Set(PLAY_MODE_REGULAR);
+	GAMESTATE->m_bSideIsJoined[PLAYER_2] = true;
 	GAMESTATE->SetMasterPlayerNumber(PLAYER_2);
 	GAMESTATE->m_pCurSong.Set(&song);
 	GAMESTATE->m_pCurSteps[PLAYER_2].Set(&steps);
 	assert(ScreenFootnotes::SelectedSteps() == &steps);
+
+	// The lane uses the same resolved second as the dancer, even on repeated
+	// timestamps, during a chart-only stop, and after rewinding for replay.
+	PREFSMAN->m_fGlobalOffsetSeconds.Set(0);
+	const auto& lane = GAMESTATE->m_pPlayerState[PLAYER_2]->m_Position;
+	for(float second : {1.25f, 1.25f, .5f}) {
+		GAMESTATE->UpdateSongPosition(second, song.m_SongTiming, RageZeroTimer, GameState::ExactSongPosition);
+		assert(lane.m_fMusicSeconds == second);
+		assert(lane.m_fSongBeat == (second == .5f ? 1.f : 2.f));
+		assert(lane.m_bFreeze == (second == 1.25f));
+		assert(GAMESTATE->m_Position.m_fSongBeat == 4 * second);
+	}
 	GAMESTATE->m_pCurSteps[PLAYER_2].Set(nullptr);
 	assert(ScreenFootnotes::SelectedSteps() == nullptr);
 

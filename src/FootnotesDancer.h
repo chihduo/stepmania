@@ -4,6 +4,7 @@
 #include "Actor.h"
 #include <memory>
 
+class Quad;
 class Steps;
 
 class FootnotesDancer : public Actor
@@ -26,11 +27,14 @@ public:
 	void Orbit(float azimuth, float elevation);
 	void Zoom(float factor);
 	void ResetCamera();
+	void SetViewport(const RectF& bounds);
 protected:
 	void DrawPrimitives() override;
 private:
 	struct Session;
 	std::unique_ptr<Session> m_Session;
+	RectF m_Viewport;
+	std::unique_ptr<Quad> m_LeftMask;
 	float m_Azimuth, m_Elevation, m_Zoom;
 };
 #endif

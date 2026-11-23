@@ -1,5 +1,6 @@
 #include "global.h"
 #include "FootnotesDancer.h"
+#include "Quad.h"
 #include "NoteData.h"
 #include "PrefsManager.h"
 #include "RageDisplay.h"
@@ -289,6 +290,18 @@ const RString& FootnotesDancer::Error() const { return m_Session->error; }
 const RString& FootnotesDancer::Coaching() const { return m_Session->coaching; }
 const RString& FootnotesDancer::Warning() const { return m_Session->warning; }
 
+void FootnotesDancer::SetViewport(const RectF& bounds)
+{
+	m_Viewport = bounds;
+	// The note field has already been drawn. Mask its half of the depth buffer
+	// so that even a close-up of the model cannot cover the arrows.
+	m_LeftMask.reset(new Quad);
+	m_LeftMask->StretchTo(RectF(SCREEN_LEFT, SCREEN_TOP, bounds.left, SCREEN_BOTTOM));
+	m_LeftMask->SetZ(999);
+	m_LeftMask->SetBlendMode(BLEND_NO_EFFECT);
+	m_LeftMask->SetUseZBuffer(true);
+}
+
 void FootnotesDancer::ResetCamera() { m_Azimuth = 0; m_Elevation = PI / 4; m_Zoom = 1; }
 void FootnotesDancer::Orbit(float azimuth, float elevation)
 {
@@ -299,12 +312,12 @@ void FootnotesDancer::Zoom(float factor) { m_Zoom = clamp(m_Zoom * factor, .55f,
 
 void FootnotesDancer::DrawPrimitives()
 {
-	if(!m_Session || !m_Session->complete || m_Session->transforms.empty()) return;
+	if(!m_LeftMask || !m_Session || !m_Session->complete || m_Session->transforms.empty()) return;
 	auto& s = *m_Session;
 	const float ca = cosf(m_Azimuth), sa = sinf(m_Azimuth);
 	const float ce = cosf(m_Elevation), se = sinf(m_Elevation);
-	const float scale = m_Zoom * std::min(SCREEN_HEIGHT * .38f, (SCREEN_WIDTH - 36.f) / 2.25f);
-	const float centerX = SCREEN_CENTER_X, centerY = SCREEN_HEIGHT * .69f;
+	const float scale = m_Zoom * std::min(m_Viewport.GetHeight() * .50f, (m_Viewport.GetWidth() - 16) / 2.25f);
+	const float centerX = m_Viewport.GetCenterX(), centerY = m_Viewport.top + m_Viewport.GetHeight() * .72f;
 	s.triangles.clear();
 	for(size_t i = 0; i < s.meshes.size(); ++i) {
 		Mesh& mesh = s.meshes[i];
@@ -332,12 +345,15 @@ void FootnotesDancer::DrawPrimitives()
 	}
 	DISPLAY->CameraPushMatrix();
 	DISPLAY->LoadMenuPerspective(0, SCREEN_WIDTH, SCREEN_HEIGHT, centerX, centerY);
+	DISPLAY->SetZWrite(true);
+	DISPLAY->ClearZBuffer();
+	m_LeftMask->Draw();
+	DISPLAY->SetZBias(0);
 	DISPLAY->ClearAllTextures();
 	DISPLAY->SetCullMode(CULL_NONE);
 	DISPLAY->SetBlendMode(BLEND_NORMAL);
 	DISPLAY->SetZTestMode(ZTEST_WRITE_ON_PASS);
 	DISPLAY->SetZWrite(true);
-	DISPLAY->ClearZBuffer();
 	DISPLAY->DrawTriangles(s.triangles.data(), int(s.triangles.size()));
 	DISPLAY->SetZWrite(false);
 	DISPLAY->SetZTestMode(ZTEST_OFF);
