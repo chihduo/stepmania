@@ -17,6 +17,7 @@ public:
 	void Close();
 	Status Poll();
 	bool Sample(float second);
+	float FirstStepTime() const;
 	float StartTime() const;
 	float RestTime() const;
 	const RString& Error() const;

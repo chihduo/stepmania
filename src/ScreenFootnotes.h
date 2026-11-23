@@ -9,6 +9,15 @@
 
 class Steps;
 
+class FootnotesPlaybackClock
+{
+public:
+	explicit FootnotesPlaybackClock(float start = 0): m_LastAudioSecond(start) {}
+	float Update(float audioSecond, float delta, float rate);
+private:
+	float m_LastAudioSecond, m_StalledSeconds = 0;
+};
+
 class ScreenFootnotes : public ScreenWithMenuElements
 {
 public:
@@ -28,6 +37,7 @@ private:
 	BitmapText m_Title, m_Chart, m_Cue, m_Warning, m_Help;
 	FootnotesDancer m_Dancer;
 	RageSound m_Music;
+	FootnotesPlaybackClock m_Clock;
 	State m_State = Preparing;
 	float m_Rate = 1, m_DragX = 0, m_DragY = 0;
 	bool m_Dragging = false, m_Leaving = false;

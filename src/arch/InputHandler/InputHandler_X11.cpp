@@ -4,8 +4,10 @@
 #include "RageLog.h"
 #include "RageDisplay.h"
 #include "InputFilter.h"
+#include "arch/ArchHooks/ArchHooks.h"
 #include "archutils/Unix/X11Helper.h"
 
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 
@@ -137,6 +139,19 @@ InputHandler_X11::InputHandler_X11()
 {
 	if( Dpy == nullptr  || Win == None )
 		return;
+	// X event times use the display server's clock. Sample it once against the
+	// engine clock, using a private, unmapped window for the timestamp request.
+	const Window clockWindow = XCreateSimpleWindow(Dpy, Win, 0, 0, 1, 1, 0, 0, 0);
+	XSelectInput(Dpy, clockWindow, PropertyChangeMask);
+	const int64_t before = ArchHooks::GetMicrosecondsSinceStart(true);
+	XChangeProperty(Dpy, clockWindow, XA_WM_NAME, XA_STRING, 8, PropModeReplace, nullptr, 0);
+	XEvent reply;
+	XWindowEvent(Dpy, clockWindow, PropertyChangeMask, &reply);
+	const int64_t after = ArchHooks::GetMicrosecondsSinceStart(true);
+	XDestroyWindow(Dpy, clockWindow);
+	const int64_t midpointMs = (before + (after - before) / 2) / 1000;
+	m_ServerToLocalMs = uint32_t(midpointMs) - uint32_t(reply.xproperty.time);
+
 	XWindowAttributes winAttrib;
 
 	XGetWindowAttributes( Dpy, Win, &winAttrib );
@@ -172,76 +187,60 @@ void InputHandler_X11::Update()
 		return;
 	}
 
-	XEvent event, lastEvent;
-	DeviceButton lastDB = DeviceButton_Invalid;
-	lastEvent.type = 0;
+	XEvent event;
+	XKeyEvent release;
+	DeviceButton releasedButton = DeviceButton_Invalid;
 
-	// We use XCheckWindowEvent instead of XNextEvent because
-	// other things (most notably ArchHooks_Unix) may be looking for
-	// events that we'd pick up and discard.
-	// todo: add other masks? (like the ones for drag'n drop) -aj
+	// Other consumers (including ArchHooks_Unix) handle the remaining events.
 	while( XCheckWindowEvent(Dpy, Win,
-			KeyPressMask | KeyReleaseMask
-			| ButtonPressMask | ButtonReleaseMask | PointerMotionMask
-			| FocusChangeMask,
-			&event) )
+			KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask |
+			PointerMotionMask | FocusChangeMask, &event) )
 	{
-		const bool bKeyPress = event.type == KeyPress;
-		const bool bMousePress = event.type == ButtonPress;
-		const bool isMouse = bMousePress || event.type == ButtonRelease;
-
-		if( event.type == MotionNotify )
+		if( releasedButton != DeviceButton_Invalid )
 		{
-			INPUTFILTER->UpdateCursorLocation(event.xbutton.x,event.xbutton.y);
+			const bool repeat = event.type == KeyPress && event.xkey.time == release.time &&
+				event.xkey.keycode == release.keycode;
+			if( !repeat )
+				RegisterKeyEvent(release.time, false, releasedButton);
+			releasedButton = DeviceButton_Invalid;
+			if( repeat ) continue;
 		}
 
-		if( lastEvent.type != 0 )
+		switch( event.type )
 		{
-			if( bKeyPress && event.xkey.time == lastEvent.xkey.time &&
-			    event.xkey.keycode == lastEvent.xkey.keycode )
+		case KeyPress:
+		case KeyRelease:
+		{
+			const auto button = XSymToDeviceButton(XLookupKeysym(&event.xkey, 0));
+			if( button == DeviceButton_Invalid ) break;
+			if( event.type == KeyPress )
+				RegisterKeyEvent(event.xkey.time, true, button);
+			else
 			{
-				// This is a repeat event so ignore it.
-				lastEvent.type = 0;
-				continue;
+				// X11 autorepeat sends a release immediately followed by a matching press.
+				release = event.xkey;
+				releasedButton = button;
 			}
-
-			// This is a new event so the last release was not a repeat.
-			lastEvent.type = 0;
-			RegisterKeyEvent( event.xkey.time, false, lastDB );
+			break;
 		}
-
-		if( event.type == FocusOut )
+		case ButtonPress:
+		case ButtonRelease:
 		{
-			// Release all buttons
+			const auto button = XSymToDeviceButton(XK_Pointer_Button_Dflt + event.xbutton.button);
+			if( button != DeviceButton_Invalid )
+				ButtonPressed(DeviceInput(DEVICE_MOUSE, button, event.type == ButtonPress));
+			break;
+		}
+		case MotionNotify:
+			INPUTFILTER->UpdateCursorLocation(event.xmotion.x, event.xmotion.y);
+			break;
+		case FocusOut:
 			INPUTFILTER->Reset();
+			break;
 		}
-
-		// Get the first defined keysym for this event's key
-		lastDB = XSymToDeviceButton( isMouse ? XK_Pointer_Button_Dflt + event.xbutton.button : XLookupKeysym(&event.xkey, 0) );
-
-		if( lastDB == DeviceButton_Invalid )
-			continue;
-
-		if( bKeyPress )
-		{
-			RegisterKeyEvent( event.xkey.time, true, lastDB );
-		}
-		else if( bMousePress )
-			ButtonPressed( DeviceInput(DEVICE_MOUSE, lastDB, 1) );
-		else
-			lastEvent = event;
 	}
-
-	// Handle any last releases.
-	if( lastEvent.type != 0 )
-	{
-		if( lastEvent.type == (KeyPress|KeyRelease) )
-		{
-			RegisterKeyEvent( event.xkey.time, false, lastDB );
-		}
-		if( lastEvent.type == (ButtonPress|ButtonRelease) )
-			ButtonPressed( DeviceInput(DEVICE_MOUSE, lastDB, 0) );
-	}
+	if( releasedButton != DeviceButton_Invalid )
+		RegisterKeyEvent(release.time, false, releasedButton);
 
 	InputHandler::UpdateTimer();
 }
@@ -256,23 +255,20 @@ void InputHandler_X11::GetDevicesAndDescriptions( vector<InputDeviceInfo>& vDevi
 	}
 }
 
+RageTimer InputHandler_X11::EventTime(uint32_t timestamp, uint32_t serverToLocalMs, int64_t nowMs)
+{
+	// The wire timestamp wraps every 2^32 milliseconds. Take the signed
+	// difference in that domain before adding it to the full local time.
+	const uint32_t localMs = timestamp + serverToLocalMs;
+	const int64_t eventMs = nowMs + int32_t(localMs - uint32_t(nowMs));
+	return RageTimer(eventMs / 1000, (eventMs % 1000) * 1000);
+}
+
 void InputHandler_X11::RegisterKeyEvent( unsigned long timestamp, bool keyDown, DeviceButton button )
 {
-	// https://linux.die.net/man/3/xkeyevent
-	// Event timestamp is in milliseconds
-
-	// seconds, microseconds
-	RageTimer timer(
-	  timestamp / 1000,
-	  (timestamp % 1000) * 1000 );
-
-	DeviceInput di(
-		DEVICE_KEYBOARD,
-		button,
-		keyDown ? 1.0f:0.0f,
-		timer);
-
-	ButtonPressed( di );
+	const int64_t nowMs = ArchHooks::GetMicrosecondsSinceStart(true) / 1000;
+	const RageTimer time = EventTime(uint32_t(timestamp), m_ServerToLocalMs, nowMs);
+	ButtonPressed(DeviceInput(DEVICE_KEYBOARD, button, keyDown, time));
 }
 
 /*

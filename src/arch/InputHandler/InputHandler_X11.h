@@ -11,9 +11,11 @@ public:
 	InputHandler_X11();
 	~InputHandler_X11();
 	void Update();
+	static RageTimer EventTime(uint32_t timestamp, uint32_t serverToLocalMs, int64_t nowMs);
 	void GetDevicesAndDescriptions( vector<InputDeviceInfo>& vDevicesOut );
 private:
-    // timestamp is unsigned long to match X11 Time type
+	uint32_t m_ServerToLocalMs = 0;
+	// timestamp is unsigned long to match X11 Time type
 	void RegisterKeyEvent( unsigned long timestamp, bool keyDown, DeviceButton button );
 };
 

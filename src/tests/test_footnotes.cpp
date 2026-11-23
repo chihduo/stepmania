@@ -74,6 +74,16 @@ int main(int argc, char** argv)
 	theme->Load();
 	CommonMetrics::IMAGES_TO_CACHE.Read();
 
+	// Block-sized audio timestamps can repeat. A prolonged stall must still
+	// run at the selected rate, and the first new timestamp must restore sync.
+	FootnotesPlaybackClock clock(-.5f);
+	assert(clock.Update(-.5f, .125f, 1.5f) == -.5f);
+	assert(clock.Update(-.25f, .125f, 1.5f) == -.25f);
+	assert(clock.Update(-.25f, .5f, 1.5f) == -.25f);
+	assert(clock.Update(-.25f, .25f, 1.5f) == .125f);
+	assert(clock.Update(.0625f, .125f, 1.5f) == .0625f);
+	assert(clock.Update(.25f, .125f, 1.5f) == .25f);
+
 	RageSoundReader_Chain mix;
 	const int key = mix.LoadSound(new Tone(24000));
 	mix.AddSound(key, 0, 0);
@@ -112,18 +122,42 @@ int main(int argc, char** argv)
 	GAMESTATE->m_pCurSteps[PLAYER_2].Set(nullptr);
 	assert(ScreenFootnotes::SelectedSteps() == nullptr);
 
+	PREFSMAN->m_fGlobalOffsetSeconds.Set(.125f);
 	FootnotesDancer dancer;
 	dancer.Start(steps, 1, 0);
 	dancer.Close(); // Back during planning.
 	dancer.Start(steps, 1, 0);
-	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
-	while(dancer.Poll() == FootnotesDancer::Loading && std::chrono::steady_clock::now() < deadline)
-		std::this_thread::sleep_for(std::chrono::milliseconds(5));
-	assert(dancer.Poll() == FootnotesDancer::Ready);
+	auto waitForDancer = [&] {
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+		while(dancer.Poll() == FootnotesDancer::Loading && std::chrono::steady_clock::now() < deadline)
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		assert(dancer.Poll() == FootnotesDancer::Ready);
+	};
+	waitForDancer();
+	assert(dancer.FirstStepTime() == .375f);
+	assert(dancer.StartTime() == -.625f);
 	assert(dancer.RestTime() > 4 && dancer.RestTime() < 6.5f);
 	assert(dancer.Sample(1.5f));
 	assert(dancer.Sample(dancer.RestTime()));
 	assert(dancer.Coaching() == "Face the screen");
+	dancer.Close();
+
+	// The count-in follows the first playable panel after the opening mine and fake.
+	NoteData late;
+	late.SetNumTracks(4);
+	late.SetTapNote(2, BeatToNoteRow(1), TAP_ORIGINAL_MINE);
+	late.SetTapNote(0, BeatToNoteRow(20), TAP_ORIGINAL_TAP);
+	late.SetTapNote(3, BeatToNoteRow(32), TAP_ORIGINAL_TAP);
+	late.SetTapNote(0, BeatToNoteRow(34), TAP_ORIGINAL_TAP);
+	steps.SetNoteData(late);
+	dancer.Start(steps, 1.5f, 30);
+	waitForDancer();
+	const float first = 16.f + 1.f - 1.5f * .125f; // 32 beats, a stop, and the calibrated offset.
+	assert(dancer.FirstStepTime() == first);
+	assert(dancer.StartTime() == first - 1.5f);
+	assert(dancer.Sample(dancer.StartTime()));
+	assert(dancer.Sample(dancer.FirstStepTime()));
+	assert(dancer.Coaching() != "Face the screen");
 	dancer.Close();
 	return 0;
 }

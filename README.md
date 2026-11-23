@@ -59,7 +59,9 @@ See [dashboard setup and history preservation](Docs/DashboardUpload.md).
 
 ## Watch the dancer
 
-On the song wheel, highlight a song, choose a difficulty, and press **Shift+F10**. The Footnotes dancer follows that chart’s authored steps and timing, including holds and stops. Its shoes and the matching pad panels show each landing. The demo runs locally and leaves your stage and scores alone.
+On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easier chart or **Down twice** for a harder one. Press **Shift+F10** to watch. Playback starts one second before the first step.
+
+The Footnotes dancer follows that chart’s authored steps and timing, including holds and stops. Its shoes and the matching pad panels show each landing. The demo runs locally and leaves your stage and scores alone.
 
 Dance Single, Dance Double, Pump Single and Pump Double are supported. When two players are joined, the demo follows the difficulty selected by the player who joined first.
 

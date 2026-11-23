@@ -69,7 +69,7 @@ struct FootnotesDancer::Session
 	NoteData notes;
 	TimingData timing;
 	RString layout, script, error, coaching, warning;
-	float rate = 1, end = 0, offset = 0, rest = 0, start = 0;
+	float rate = 1, end = 0, offset = 0, rest = 0, firstStep = 0;
 	std::atomic<bool> cancel{false}, complete{false};
 	std::thread worker;
 	JSRuntime* runtime = nullptr;
@@ -149,7 +149,7 @@ struct FootnotesDancer::Session
 				if(n.type == TapNoteType_HoldHead)
 					JS_SetPropertyStr(ctx, note, "hold", JS_NewFloat64(ctx, double(n.iDuration) / ROWS_PER_BEAT));
 				if(!hasSteps && n.type != TapNoteType_Mine) {
-					start = std::min(0.f, second - .5f * rate);
+					firstStep = second;
 					hasSteps = true;
 				}
 				if(JS_SetPropertyUint32(ctx, entries, count++, note) < 0) {
@@ -278,7 +278,12 @@ FootnotesDancer::Status FootnotesDancer::Poll()
 	return m_Session->error.empty() ? Ready : Failed;
 }
 bool FootnotesDancer::Sample(float second) { return m_Session->Pose(second); }
-float FootnotesDancer::StartTime() const { return m_Session->start; }
+float FootnotesDancer::FirstStepTime() const { return m_Session->firstStep; }
+float FootnotesDancer::StartTime() const
+{
+	// One real second to get ready, including charts with a pickup before the music.
+	return FirstStepTime() - m_Session->rate;
+}
 float FootnotesDancer::RestTime() const { return m_Session->rest; }
 const RString& FootnotesDancer::Error() const { return m_Session->error; }
 const RString& FootnotesDancer::Coaching() const { return m_Session->coaching; }

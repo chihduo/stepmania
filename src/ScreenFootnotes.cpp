@@ -70,6 +70,20 @@ bool LoadChartAudio(Steps& steps, RageSound& music)
 }
 }
 
+float FootnotesPlaybackClock::Update(float audioSecond, float delta, float rate)
+{
+	if(std::isfinite(audioSecond) && audioSecond > m_LastAudioSecond) {
+		m_LastAudioSecond = audioSecond;
+		m_StalledSeconds = 0;
+	} else {
+		m_StalledSeconds += delta;
+	}
+	// Drivers report positions in blocks. Wait out normal buffering before
+	// advancing visually, then follow the source again when audio advances.
+	const float bufferAllowance = .5f;
+	return m_LastAudioSecond + std::max(0.f, m_StalledSeconds - bufferAllowance) * rate;
+}
+
 Steps* ScreenFootnotes::SelectedSteps()
 {
 	const PlayerNumber pn = GAMESTATE->GetMasterPlayerNumber();
@@ -135,6 +149,7 @@ void ScreenFootnotes::Play()
 	// Continue the hardware clock beyond EOF to cover late notes and the walk home.
 	params.StopMode = RageSoundParams::M_CONTINUE;
 	params.m_bIsCriticalSound = true;
+	m_Clock = FootnotesPlaybackClock(params.m_StartSecond);
 	m_Music.Play(false, &params);
 	m_State = Playing;
 	RefreshHelp();
@@ -180,10 +195,11 @@ void ScreenFootnotes::Update(float delta)
 		m_DragX = x; m_DragY = y;
 	}
 	if(m_State != Playing) return;
-	const float second = m_Music.GetPositionSeconds();
+	const float second = m_Clock.Update(m_Music.GetPositionSeconds(), delta, m_Rate);
 	const float end = m_Dancer.RestTime();
 	if(!m_Dancer.Sample(std::min(second, end))) { Fail(m_Dancer.Error()); return; }
-	if(m_Cue.GetText() != m_Dancer.Coaching()) m_Cue.SetText(m_Dancer.Coaching());
+	const char* cue = second < m_Dancer.FirstStepTime() ? "Get ready" : m_Dancer.Coaching().c_str();
+	if(m_Cue.GetText() != cue) m_Cue.SetText(cue);
 	if(m_Warning.GetText() != m_Dancer.Warning()) m_Warning.SetText(m_Dancer.Warning());
 	if(second >= end) {
 		m_Music.Stop();
@@ -225,7 +241,7 @@ bool ScreenFootnotes::Input(const InputEventPlus& input)
 		if(m_State == Finished) Play();
 		else if(m_State == Playing || m_State == Paused) {
 			const bool pause = m_State == Playing;
-			if(m_Music.Pause(pause)) {
+			if(!m_Music.IsPlaying() || m_Music.Pause(pause)) {
 				m_State = pause ? Paused : Playing;
 				RefreshHelp();
 			}
