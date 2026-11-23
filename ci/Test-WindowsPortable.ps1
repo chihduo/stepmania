@@ -24,6 +24,7 @@ $requiredFiles = @(
     "Program/parallel_lights_io.dll",
     "Data/splash.png",
     "Data/Defaults.ini",
+    "Data/Footnotes/dancer.js",
     "Songs/instructions.txt"
 )
 

@@ -1,0 +1,129 @@
+// Headless checks for the game-facing dancer and the audio chain used by keyed charts.
+#include "global.h"
+#include "FootnotesDancer.h"
+#include "CommonMetrics.h"
+#include "ThemeManager.h"
+#include "RageFile.h"
+#include "GameManager.h"
+#include "GameState.h"
+#include "ScreenFootnotes.h"
+#include "LuaManager.h"
+#include "MessageManager.h"
+#include "NoteData.h"
+#include "PrefsManager.h"
+#include "RageFileManager.h"
+#include "RageLog.h"
+#include "RageSoundReader_Chain.h"
+#include "RageThreads.h"
+#include "RageUtil.h"
+#include "Song.h"
+#include "Steps.h"
+#include "arch/ArchHooks/ArchHooks.h"
+#include <cassert>
+#include <chrono>
+#include <thread>
+
+class TestTheme : public ThemeManager {
+public:
+	void Load() { LoadThemeMetrics("test", "en"); }
+};
+
+class Tone : public RageSoundReader
+{
+public:
+	explicit Tone(int rate): rate(rate) {}
+	int GetLength() const override { return 100; }
+	int GetSampleRate() const override { return rate; }
+	unsigned GetNumChannels() const override { return 1; }
+	int GetNextSourceFrame() const override { return position; }
+	float GetStreamToSourceRatio() const override { return 1; }
+	RString GetError() const override { return ""; }
+	Tone* Copy() const override { return new Tone(*this); }
+	int SetPosition(int frame) override { position = frame; return 1; }
+	int Read(float* buffer, int frames) override {
+		const int count = std::min(frames, rate / 10 - position);
+		if(count <= 0) return END_OF_FILE;
+		std::fill(buffer, buffer + count, .25f);
+		position += count;
+		return count;
+	}
+private:
+	int rate, position = 0;
+};
+
+int main(int argc, char** argv)
+{
+	assert(argc == 2);
+	RageThreadRegister thread("Footnotes engine test");
+	SetCommandlineArguments(argc, argv);
+	HOOKS = ArchHooks::Create(); HOOKS->Init();
+	LUA = new LuaManager;
+	FILEMAN = new RageFileManager(argv[0]);
+	FILEMAN->Mount("dir", argv[1], "/");
+	const RString root = Dirname(Dirname(Dirname(RString(__FILE__))));
+	FILEMAN->Mount("dir", root + "Data/Footnotes", "/Data/Footnotes/");
+	LOG = new RageLog; LOG->SetLogToDisk(false);
+	MESSAGEMAN = new MessageManager;
+	PREFSMAN = new PrefsManager;
+	GAMEMAN = new GameManager;
+	RageFile metrics;
+	assert(metrics.Open("/Themes/test/metrics.ini", RageFile::WRITE));
+	metrics.Write("[Global]\nFallbackTheme=\n[Common]\nImageCache=\"\"\n");
+	metrics.Close();
+	auto* theme = new TestTheme;
+	theme->Load();
+	CommonMetrics::IMAGES_TO_CACHE.Read();
+
+	RageSoundReader_Chain mix;
+	const int key = mix.LoadSound(new Tone(24000));
+	mix.AddSound(key, 0, 0);
+	mix.AddSound(key, .15f, 0);
+	mix.AddSound(mix.LoadSound(new Tone(16000)), .15f, 0);
+	mix.Finish();
+	assert(mix.GetLength() >= 249 && mix.GetLength() <= 251);
+	for(int replay = 0; replay < 2; ++replay) {
+		mix.SetPosition(0);
+		float samples[64];
+		assert(mix.Read(samples, 64) == 64);
+		assert(*std::max_element(samples, samples+64) > .15f);
+	}
+
+	Song song;
+	song.m_SongTiming.AddSegment(BPMSegment(0, 240));
+	Steps steps(&song);
+	steps.m_StepsType = StepsType_dance_single;
+	steps.m_Timing.AddSegment(BPMSegment(0, 120)); // This chart overrides the song BPM.
+	steps.m_Timing.AddSegment(StopSegment(BeatToNoteRow(2), 1));
+	steps.m_Timing.AddSegment(FakeSegment(BeatToNoteRow(19), 2.f));
+	NoteData notes;
+	notes.SetNumTracks(4);
+	notes.AddHoldNote(0, BeatToNoteRow(1), BeatToNoteRow(3.5f), TAP_ORIGINAL_HOLD_HEAD);
+	notes.SetTapNote(3, BeatToNoteRow(2), TAP_ORIGINAL_TAP);
+	notes.SetTapNote(1, BeatToNoteRow(6), TAP_ORIGINAL_TAP);
+	notes.SetTapNote(2, BeatToNoteRow(20), TAP_ORIGINAL_TAP);
+	steps.SetNoteData(notes);
+
+	GAMESTATE = new GameState;
+	GAMESTATE->m_PlayMode.Set(PLAY_MODE_REGULAR);
+	GAMESTATE->SetMasterPlayerNumber(PLAYER_2);
+	GAMESTATE->m_pCurSong.Set(&song);
+	GAMESTATE->m_pCurSteps[PLAYER_2].Set(&steps);
+	assert(ScreenFootnotes::SelectedSteps() == &steps);
+	GAMESTATE->m_pCurSteps[PLAYER_2].Set(nullptr);
+	assert(ScreenFootnotes::SelectedSteps() == nullptr);
+
+	FootnotesDancer dancer;
+	dancer.Start(steps, 1, 0);
+	dancer.Close(); // Back during planning.
+	dancer.Start(steps, 1, 0);
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+	while(dancer.Poll() == FootnotesDancer::Loading && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	assert(dancer.Poll() == FootnotesDancer::Ready);
+	assert(dancer.RestTime() > 4 && dancer.RestTime() < 6.5f);
+	assert(dancer.Sample(1.5f));
+	assert(dancer.Sample(dancer.RestTime()));
+	assert(dancer.Coaching() == "Face the screen");
+	dancer.Close();
+	return 0;
+}

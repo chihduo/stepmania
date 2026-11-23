@@ -1,6 +1,7 @@
 #include "global.h"
 #include "ScreenSelectMusic.h"
 #include "GameplayReplay.h"
+#include "ScreenFootnotes.h"
 #include "ScreenManager.h"
 #include "PrefsManager.h"
 #include "SongManager.h"
@@ -53,6 +54,7 @@ AutoScreenMessage( SM_SortOrderChanging );
 AutoScreenMessage( SM_SortOrderChanged );
 AutoScreenMessage( SM_BackFromPlayerOptions );
 AutoScreenMessage( SM_ReplayBrowserClosed );
+AutoScreenMessage( SM_FootnotesClosed );
 AutoScreenMessage( SM_ConfirmDeleteSong );
 
 static RString g_sCDTitlePath;
@@ -411,6 +413,23 @@ bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 	{
 		if(input.type == IET_FIRST_PRESS && !IsTransitioning())
 		{
+			const bool shift = INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LSHIFT), &input.InputList)
+				|| INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_RSHIFT), &input.InputList);
+			if(shift) {
+				const Steps* steps = ScreenFootnotes::SelectedSteps();
+				if(!steps || steps->m_pSong != m_MusicWheel.GetSelectedSong())
+					SCREENMAN->SystemMessage("Highlight a song and choose a chart to watch the dancer.");
+				else if(!FootnotesDancer::Layout(*steps))
+					SCREENMAN->SystemMessage("Footnotes supports Dance and Pump single and double charts.");
+				else if(m_SelectionState != SelectionState_Finalized) {
+					m_bResumeSampleAfterFootnotes = !m_sSampleMusicToPlay.empty() &&
+						(g_bSampleMusicWaiting || SOUND->GetMusicPath() == m_sSampleMusicToPlay);
+					g_bSampleMusicWaiting = false;
+					m_MusicWheel.Move(0);
+					SCREENMAN->AddNewScreenToTop("ScreenFootnotes", SM_FootnotesClosed);
+				}
+				return true;
+			}
 			RString error;
 			if(GameplayReplay::CheckContext(error)) SCREENMAN->AddNewScreenToTop("ScreenReplayBrowser", SM_ReplayBrowserClosed);
 			else SCREENMAN->SystemMessage(error);
@@ -1159,7 +1178,13 @@ void ScreenSelectMusic::HandleMessage( const Message &msg )
 
 void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 {
-	if(SM == SM_ReplayBrowserClosed)
+	if(SM == SM_FootnotesClosed)
+	{
+		// Resume the preview without reselecting the song or resetting the chosen difficulty.
+		g_StartedLoadingAt.Touch();
+		g_bSampleMusicWaiting = m_bResumeSampleAfterFootnotes;
+	}
+	else if(SM == SM_ReplayBrowserClosed)
 	{
 		m_MusicWheel.ChangeMusic(0); // Resume this song's preview after replay viewing.
 	}

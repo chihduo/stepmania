@@ -1,4 +1,5 @@
 include(CMakeProject-lua.cmake)
+add_subdirectory(quickjs)
 include(CMakeProject-glew.cmake)
 include(CMakeProject-json.cmake)
 include(CMakeProject-mad.cmake)

@@ -1,0 +1,35 @@
+#ifndef SCREEN_FOOTNOTES_H
+#define SCREEN_FOOTNOTES_H
+
+#include "ScreenWithMenuElements.h"
+#include "BitmapText.h"
+#include "FootnotesDancer.h"
+#include "Quad.h"
+#include "RageSound.h"
+
+class Steps;
+
+class ScreenFootnotes : public ScreenWithMenuElements
+{
+public:
+	static Steps* SelectedSteps();
+	void Init() override;
+	void BeginScreen() override;
+	void EndScreen() override;
+	void Update(float delta) override;
+	bool InputShortcut(const InputEventPlus& input) override;
+	bool Input(const InputEventPlus& input) override;
+private:
+	enum State { Preparing, Playing, Paused, Finished, Error };
+	void Play();
+	void Fail(const RString& message);
+	void RefreshHelp();
+	Quad m_Backdrop;
+	BitmapText m_Title, m_Chart, m_Cue, m_Warning, m_Help;
+	FootnotesDancer m_Dancer;
+	RageSound m_Music;
+	State m_State = Preparing;
+	float m_Rate = 1, m_DragX = 0, m_DragY = 0;
+	bool m_Dragging = false, m_Leaving = false;
+};
+#endif

@@ -48,8 +48,10 @@ t[#t+1] = LoadFont("Common Normal") .. {
 		self:xy(SCREEN_RIGHT-16, SCREEN_BOTTOM-40):halign(1):zoom(0.45):shadowlength(1)
 	end,
 	OnCommand=function(self)
-		local enabled = not GAMESTATE:IsCourseMode() and #GAMESTATE:GetEnabledPlayers() == 1
-		self:settext(enabled and "F10: browse replays for this chart" or "")
+		if GAMESTATE:IsCourseMode() then self:settext("") return end
+		local hint = "Shift+F10  Dancer demo"
+		if #GAMESTATE:GetEnabledPlayers() == 1 then hint = "F10  Replays     " .. hint end
+		self:settext(hint)
 	end,
 }
 

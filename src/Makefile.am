@@ -74,6 +74,7 @@ ScreenNetSelectMusic.cpp ScreenNetSelectMusic.h ScreenNetSelectBase.cpp ScreenNe
 ScreenGameplay.cpp ScreenGameplay.h \
 ScreenGameplayLesson.cpp ScreenGameplayLesson.h \
 ScreenGameplayNormal.cpp ScreenGameplayNormal.h \
+FootnotesDancer.cpp FootnotesDancer.h ScreenFootnotes.cpp ScreenFootnotes.h \
 ScreenGameplayReplay.cpp ScreenGameplayReplay.h \
 ScreenGameplayShared.cpp ScreenGameplayShared.h \
 ScreenGameplaySyncMachine.cpp ScreenGameplaySyncMachine.h \
@@ -711,7 +712,18 @@ EXTRA_DIST += libtomcrypt/src/ciphers/aes/aes_tab.c libtomcrypt/src/prngs/sober1
 
 libtomcrypt_a_CPPFLAGS = -I$(srcdir)/libtomcrypt/src/headers $(AM_CPPFLAGS)
 
-noinst_LIBRARIES += libtomcrypt.a
+noinst_LIBRARIES += libtomcrypt.a libfootnotesquickjs.a
+libfootnotesquickjs_a_SOURCES = ../extern/quickjs/quickjs.c ../extern/quickjs/dtoa.c \
+  ../extern/quickjs/libregexp.c ../extern/quickjs/libunicode.c
+libfootnotesquickjs_a_SOURCES += ../extern/quickjs/quickjs.h ../extern/quickjs/quickjs-atom.h \
+  ../extern/quickjs/quickjs-opcode.h ../extern/quickjs/quickjs-c-atomics.h ../extern/quickjs/cutils.h \
+  ../extern/quickjs/list.h ../extern/quickjs/dtoa.h ../extern/quickjs/libregexp.h \
+  ../extern/quickjs/libregexp-opcode.h ../extern/quickjs/libunicode.h ../extern/quickjs/libunicode-table.h \
+  ../extern/quickjs/builtin-array-fromasync.h ../extern/quickjs/builtin-iterator-zip.h \
+  ../extern/quickjs/builtin-iterator-zip-keyed.h
+EXTRA_DIST += ../extern/quickjs/LICENSE
+libfootnotesquickjs_a_CPPFLAGS = -D_GNU_SOURCE
+libfootnotesquickjs_a_CFLAGS = -std=gnu11
 
 main_CPPFLAGS = \
 	$(VIDEO_CFLAGS) \
@@ -740,7 +752,7 @@ main_LDADD = \
 		$(VIDEO_LIBS) \
 		$(AUDIO_LIBS) \
 		$(GL_LIBS) \
-		libtomcrypt.a libtommath.a
+		libtomcrypt.a libtommath.a libfootnotesquickjs.a
 
 nodist_stepmania_SOURCES = ver.cpp
 
