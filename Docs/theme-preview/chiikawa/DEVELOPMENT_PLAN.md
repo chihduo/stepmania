@@ -218,3 +218,7 @@ Completed: lower normal-scroll receptors another 12 theme pixels in both Note Po
 ## Timing labels beneath the score
 
 Completed the follow-up to the gameplay preview. Raise both standard-scroll receptor presets and align their timing numbers below the score bar. Check the pulse clearance against the score artwork and adjacent lanes, including at 640×480.
+
+## Upload menu focus in the portable game
+
+Promote the reviewed plain-label engine change from `bcb2773e3c` and the single Chiikawa metrics update for existing build 23.1 installations. Check all five actions on the packaged executable.

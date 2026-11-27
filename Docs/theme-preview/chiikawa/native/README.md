@@ -6,14 +6,11 @@ These are actual StepMania screens showing the [finished Chiikawa theme](../READ
 
 The title illustration loops on the right of the original menu. [View the transparent looping GIF](../../../media/title-dance.gif) or the [4:3 native title capture](title-4x3.png). **Fancy UI Background → Off** freezes the dancers in a neutral pose. The 4:3 capture is from the title-animation verification on 2026-11-08.
 
-![Upload Statistics with title-menu-sized options and a prominent blue progress headline](dashboard-upload.png)
+![Upload Statistics with Upload / Retry selected in large pink text](dashboard-upload.png)
 
-The upload-screen capture was added on **2026-11-14** using StepMania 6.0 and an
-isolated local export with controlled transfer latency. Options match the title
-menu’s bold font and focus sizes. Status headlines use a shadow and distinct
-progress, success, warning and error colors, with explanations beneath them.
-Native checks cover widescreen and 4:3 layouts; no personal statistics were
-uploaded for these captures.
+This capture shows the updated Chiikawa theme running on Windows build 23.1
+under Wine. The focused action uses the title menu’s larger pink text. The
+setup message reflects the capture’s offline configuration.
 
 ![Profile editor with the profile name and dark labels on cream](profile-edit.png)
 

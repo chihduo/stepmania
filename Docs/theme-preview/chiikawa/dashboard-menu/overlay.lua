@@ -1,6 +1,4 @@
--- Preview the pending C++ text change using an existing executable. The only
--- visual override is removing its old selection prefix; styles come from the
--- real theme. Do not ship this observer as part of the runtime theme.
+-- Read the displayed labels after focus changes to check the runtime theme.
 local previous
 local function quote(s)
 	return '"' .. s:gsub('\\', '\\\\'):gsub('"', '\\"'):gsub('\n', '\\n') .. '"'
@@ -13,7 +11,6 @@ return Def.Actor {
 			local rows={}
 			for i=1,5 do
 				local actor=screen:GetChild("DashboardAction"..i)
-				actor:settext((actor:GetText():gsub("^>  ", "")))
 				local c=actor:GetDiffuse()
 				rows[#rows+1]=string.format(
 					'{"text":%s,"zoom":%.3f,"height":%.3f,"unzoomed_height":%.3f,"width":%.3f,"x":%.3f,"y":%.3f,"color":[%.3f,%.3f,%.3f,%.3f]}',

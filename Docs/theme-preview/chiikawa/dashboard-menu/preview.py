@@ -1,8 +1,7 @@
 """Render the no-marker menu with the existing Linux executable; never build.
 
-Uses the earlier isolated dashboard fixture's resources and native input helper.
-The preview-only overlay removes the old binary's prefix, matching the pending
-one-line C++ change. Uploads are disabled. All output is under ignored out/.
+Uses the isolated dashboard fixture and a read-only label observer.
+Uploads are disabled. All output is under ignored out/.
 """
 from pathlib import Path
 import hashlib
@@ -54,8 +53,11 @@ def setup():
     shutil.copy2(Path(__file__).with_name("overlay.lua"), preview / "BGAnimations/ScreenDashboardUpload overlay.lua")
     shutil.copy2(OLD / "game/Themes/dashboardtest/Graphics/ScreenTitleMenu scroll.lua",
                  preview / "Graphics/ScreenTitleMenu scroll.lua")
-    if not (GAME / "stepmania-debug").exists():
-        os.link(EXE, GAME / "stepmania-debug")
+    binary = GAME / "stepmania-debug"
+    if binary.exists() and not binary.samefile(EXE):
+        binary.unlink()
+    if not binary.exists():
+        os.link(EXE, binary)
 
 
 def static(screen, width):
@@ -134,7 +136,7 @@ def main():
             process = None
         assert fingerprint(EXE) == before
         (BASE / "verification.json").write_text(json.dumps(dict(
-            executable_sha256=before, no_build=True, preview_override="Remove old binary's > prefix only",
+            executable_sha256=before, no_build=True,
             title=dict(normal=normal, selected=selected), cases=cases), indent=2) + "\n")
         print("PASS: all five selections at 16:9 and 4:3, title font/scale/color parity, clean logs, unchanged executable")
     finally:
