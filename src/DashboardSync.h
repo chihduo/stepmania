@@ -16,13 +16,27 @@ struct Settings
 	bool enabled = false;
 	RString repository, branch, profile, credential;
 };
+struct ArtworkSummary
+{
+	bool complete = false, uploadCompared = false;
+	unsigned ready = 0, fallback = 0, retained = 0, missing = 0, unavailable = 0, uploaded = 0;
+	RString Text() const;
+	Json::Value Counts() const;
+};
+struct SongExport
+{
+	Json::Value metadata;
+	// Private source paths stay separate from the published metadata.
+	RString banner, jacket, background, packBanner;
+};
 struct Snapshot
 {
 	Settings settings;
 	RString guid, name, stats;
 	bool machine = false;
-	Json::Value songs;
-	vector<RString> logs;
+	vector<SongExport> songs;
+	vector<RString> logs, unavailableSongs;
+	ArtworkSummary artwork;
 	// Remote path -> local immutable export file.
 	std::map<RString, RString> files;
 };
@@ -39,7 +53,7 @@ RString Unbase64(const RString& data);
 RString Sanitize(const XNode& source);
 Snapshot Capture(); // Main thread only: freezes all live profile/song data.
 void Export(Snapshot& snapshot, const Progress& progress, const std::atomic<bool>& cancel);
-RString Publish(const Snapshot& snapshot, const Request& request, const Progress& progress,
+RString Publish(Snapshot& snapshot, const Request& request, const Progress& progress,
 	const std::atomic<bool>& cancel); // Testable GitHub protocol, no platform dependencies.
 
 enum class StatusKind { Progress, Success, Warning, Error };

@@ -15,6 +15,10 @@ namespace RageSurfaceUtils
 	/* If bHeaderOnly is true, the loader is only required to return a surface
 	 * with the width and height set (but may return a complete surface). */
 	RageSurface *LoadFile( const RString &sPath, RString &error, bool bHeaderOnly=false );
+#ifdef HAVE_FFMPEG
+	// Read a thumbnail from a local movie without creating a texture or playing audio.
+	RageSurface *LoadMovieThumbnail(const RString& path, int maxSize, RString& error);
+#endif
 }
 
 #endif

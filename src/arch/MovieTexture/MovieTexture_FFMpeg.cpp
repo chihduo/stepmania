@@ -6,8 +6,10 @@
 #include "RageUtil.h"
 #include "RageFile.h"
 #include "RageSurface.h"
+#include "RageSurface_Load.h"
 
 #include <cerrno>
+#include <mutex>
 
 static void FixLilEndian()
 {
@@ -107,7 +109,6 @@ RageSurface *RageMovieTextureDriver_FFMpeg::AVCodecCreateCompatibleSurface( int 
 
 MovieDecoder_FFMpeg::MovieDecoder_FFMpeg()
 {
-	FixLilEndian();
 
 	m_swsctx = NULL;
 	m_avioContext = NULL;
@@ -123,7 +124,8 @@ MovieDecoder_FFMpeg::MovieDecoder_FFMpeg()
 
 MovieDecoder_FFMpeg::~MovieDecoder_FFMpeg()
 {
-	Init();
+	Close();
+	avcodec::av_frame_free(&m_Frame);
 }
 
 void MovieDecoder_FFMpeg::Init()
@@ -402,14 +404,12 @@ static RString averr_ssprintf( int err, const char *fmt, ... )
 
 void MovieTexture_FFMpeg::RegisterProtocols()
 {
-	static bool Done = false;
-	if( Done )
-		return;
-	Done = true;
-
 #if !FF_API_NEXT
-	avcodec::avcodec_register_all();
-	avcodec::av_register_all();
+	static std::once_flag registered;
+	std::call_once(registered, [] {
+		avcodec::avcodec_register_all();
+		avcodec::av_register_all();
+	});
 #endif
 }
 
@@ -437,6 +437,11 @@ static int64_t AVIORageFile_Seek( void *opaque, int64_t offset, int whence )
 
 RString MovieDecoder_FFMpeg::Open( RString sFile )
 {
+	return Open(sFile, nullptr);
+}
+
+RString MovieDecoder_FFMpeg::Open( RString sFile, avcodec::AVInputFormat* format )
+{
 	MovieTexture_FFMpeg::RegisterProtocols();
 
 	Close();
@@ -458,7 +463,7 @@ RString MovieDecoder_FFMpeg::Open( RString sFile )
 	m_buffer = (unsigned char *)avcodec::av_malloc(STEPMANIA_FFMPEG_BUFFER_SIZE);
 	m_avioContext = avcodec::avio_alloc_context(m_buffer, STEPMANIA_FFMPEG_BUFFER_SIZE, 0, f, AVIORageFile_ReadPacket, nullptr, AVIORageFile_Seek);
 	m_fctx->pb = m_avioContext;
-	int ret = avcodec::avformat_open_input( &m_fctx, sFile.c_str(), nullptr, nullptr );
+	int ret = avcodec::avformat_open_input( &m_fctx, sFile.c_str(), format, nullptr );
 	if( ret < 0 )
 		return RString( averr_ssprintf(ret, "AVCodec: Couldn't open \"%s\"", sFile.c_str()) );
 
@@ -483,6 +488,9 @@ RString MovieDecoder_FFMpeg::Open( RString sFile )
 	if( m_pStreamCodec->codec_id == avcodec::CODEC_ID_NONE )
 		return ssprintf( "Unsupported codec %08x", m_pStreamCodec->codec_tag );
 
+	// A thumbnail needs only a few frames. Frame threading can buffer the
+	// entire contents of a short loop in the older bundled decoder.
+	if(format) m_pStreamCodec->thread_count=1;
 	RString sError = OpenCodec();
 	if( !sError.empty() )
 		return ssprintf( "AVCodec (%s): %s", sFile.c_str(), sError.c_str() );
@@ -536,11 +544,15 @@ RString MovieDecoder_FFMpeg::OpenCodec()
 
 void MovieDecoder_FFMpeg::Close()
 {
-	if( m_pStream && m_pStreamCodec->codec )
+	if( m_pStreamCodec && m_pStreamCodec->codec )
 	{
 		avcodec::avcodec_close( m_pStreamCodec );
-		m_pStream = nullptr;
 	}
+	m_pStream = nullptr;
+#if LIBAVCODEC_VERSION_MAJOR < 58
+	// The format context owns this codec context in older FFmpeg versions.
+	m_pStreamCodec = nullptr;
+#endif
 
 	if( m_fctx )
 	{
@@ -549,6 +561,64 @@ void MovieDecoder_FFMpeg::Close()
 	}
 
 	Init();
+}
+
+float MovieDecoder_FFMpeg::ThumbnailTime() const
+{
+	return m_fctx->duration>0 ? std::min(1.0,double(m_fctx->duration)/(2.0*AV_TIME_BASE)) : 1.f;
+}
+
+RageSurface* MovieDecoder_FFMpeg::ScaleFrame(int maxSize)
+{
+	const int w=m_Frame->width, h=m_Frame->height;
+	if(w<=0 || h<=0 || maxSize<=0 || m_Frame->format<0) return nullptr;
+	const double scale=std::min(1.0, double(maxSize)/std::max(w,h));
+	const int outW=std::max(1,int(w*scale)), outH=std::max(1,int(h*scale));
+	m_swsctx=avcodec::sws_getCachedContext(m_swsctx, w,h,avcodec::PixelFormat(m_Frame->format),
+		outW,outH,avcodec::AV_PIX_FMT_RGBA,SWS_BILINEAR,nullptr,nullptr,nullptr);
+	if(!m_swsctx) return nullptr;
+	std::unique_ptr<RageSurface> surface(CreateSurface(outW,outH,32,
+		Swap32BE(0xff000000),Swap32BE(0x00ff0000),Swap32BE(0x0000ff00),Swap32BE(0x000000ff)));
+	uint8_t* planes[4]={surface->pixels,nullptr,nullptr,nullptr};
+	int pitches[4]={surface->pitch,0,0,0};
+	if(avcodec::sws_scale(m_swsctx,m_Frame->data,m_Frame->linesize,0,h,planes,pitches)!=outH)
+		return nullptr;
+	return surface.release();
+}
+
+RageSurface* RageSurfaceUtils::LoadMovieThumbnail(const RString& path, int maxSize, RString& error)
+{
+	// Only open the indicated movie container through the game's virtual filesystem.
+	// In particular, importing a banner must never interpret it as a playlist.
+	static const std::map<RString,const char*> formats={
+		{"mp4","mov"},{"mov","mov"},{"avi","avi"},{"mkv","matroska"},{"webm","matroska"},
+		{"mpeg","mpeg"},{"mpg","mpeg"},{"ogv","ogg"},{"flv","flv"},{"f4v","mov"},{"wmv","asf"}
+	};
+	RString ext=GetExtension(path); ext.MakeLower();
+	auto format=formats.find(ext);
+	MovieTexture_FFMpeg::RegisterProtocols();
+	auto* input=format==formats.end()?nullptr:avcodec::av_find_input_format(format->second);
+	if(!input) { error="Unsupported banner movie format."; return nullptr; }
+
+	MovieDecoder_FFMpeg decoder;
+	error=decoder.Open(path,input);
+	if(!error.empty()) return nullptr;
+	if(decoder.DecodeFrame(-1)!=1) { error="The banner movie has no readable frame."; return nullptr; }
+	std::unique_ptr<RageSurface> first(decoder.ScaleFrame(maxSize));
+	const float sampleTime=decoder.ThumbnailTime();
+	// The opening frame is often black. Sample around one second, with a bounded
+	// frame count and the first readable frame available even for a short loop.
+	for(int i=1; i<60; ++i)
+	{
+		if(decoder.DecodeFrame(-1)!=1) break;
+		if(decoder.GetTimestamp()>=sampleTime || i==59)
+		{
+			if(auto* sampled=decoder.ScaleFrame(maxSize)) return sampled;
+			break;
+		}
+	}
+	if(!first) error="The banner movie frame could not be converted.";
+	return first.release();
 }
 
 void MovieDecoder_FFMpeg::Rewind()

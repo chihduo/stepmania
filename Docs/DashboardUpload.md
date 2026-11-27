@@ -78,16 +78,38 @@ profile. Live playback-speed changes count normally. Watching a replay does not
 create another play. Existing scoring behavior is unchanged.
 
 The export includes song titles/artists, difficulty and chart radar information,
-and banner thumbnails up to 160 pixels on their longest side. Banners use cached
-images when available, with ordinary image files as a fallback. Movie banners
-without a cached still use the dashboard placeholder or a previously published
-thumbnail; song movies and audio are never uploaded.
+and artwork thumbnails up to 160 pixels on their longest side. Each manual
+upload checks the installed songs in the selected profile's play history.
+StepMania uses the song's banner image or its cached still. For an animated
+banner, the bundled movie decoder can extract a frame from the declared banner
+movie. It samples around one second into the clip, or near the middle of a
+short loop. Only the small PNG is uploaded.
 
-The engine's image cache directory is `Cache/Banner` (singular). Historical songs
-that were moved or removed can keep their already uploaded metadata and images.
-A verified banner backfill can be merged into `Save/Dashboard/outbox` and sent
-with the next **Upload / Retry**, without changing play logs or cumulative scores.
-Missing original artwork still needs a matching backup or a suitable song image.
+If the banner is unavailable, StepMania tries the jacket and then a still
+background. The dashboard uses the pack's shared image for songs that still
+have no artwork. A song-specific image already on the dashboard takes priority
+over a pack image. When a better source appears in the local installation, the
+next upload can upgrade that song. Previously recovered images with an unknown
+source stay in place until a dedicated banner becomes available.
+
+After installing a new pack, restart the game or reload songs. Play a song and
+choose **Upload Statistics** as usual. For songs already in your history,
+updating the executable and selecting **Upload / Retry** once is enough. Leave
+the affected packs installed for that upload. The game uses its normal song
+library and any configured additional song folders.
+
+The upload screen shows how many installed songs have artwork ready or missing,
+how many use fallback art, and how many reuse a thumbnail. It lists unavailable
+song folders separately. After GitHub accepts the data, the screen also shows
+the number of new image files uploaded. Several songs can share one image, and
+an unchanged retry can show zero new images. A missing picture still allows the
+play statistics to publish.
+
+For an individual song, open `Save/Dashboard/artwork-report.json`. It records
+the selected image type and any failed attempts, including unreadable files or
+unsupported codecs. It also lists songs the game could no longer locate. This
+report and the thumbnail index stay on your PC. Keep `Save/Dashboard/outbox`
+when upgrading so the game retains previously exported and recovered artwork.
 
 The data branch stores statistics under `profiles/<guid>/` and content-addressed
 banner envelopes under `banners/`. GitHub Actions verifies and converts the banner
@@ -111,10 +133,13 @@ plays. Returning to the menu stops local work/status polling; an already started
 GitHub workflow can continue. There is no automatic resume on startup.
 
 Before publishing, Actions compares the new dashboard with the current live site.
-A different profile, reduced lifetime/song totals, or missing daily/monthly play
-history fails validation and leaves the existing website intact. Restore the
-matching `Save/LocalProfiles/<id>` and `Save/Upload` backup, then retry. Keeping just
-Stats.xml preserves aggregate scores but cannot recover a deleted per-play log.
+A different profile, reduced overall lifetime totals, or missing daily/monthly
+play history fails validation and leaves the existing website intact. When the
+complete event history is preserved, the dashboard keeps higher published
+per-chart counters and earlier score entries if a reloaded profile contains
+less detail. Restore the matching `Save/LocalProfiles/<id>` and `Save/Upload`
+backup for genuinely missing history, then retry. Keeping just Stats.xml
+preserves aggregate scores but cannot recover a deleted per-play log.
 
 If the log reports fewer uploaded play records, also check
 `skipped_other_profiles` in `Save/Dashboard/pending.json`. Local-profile uploads

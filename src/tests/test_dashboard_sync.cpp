@@ -11,6 +11,8 @@
 #include "RageThreads.h"
 #include "RageSurface.h"
 #include "RageSurface_Load.h"
+#include "RageSurface_Save_PNG.h"
+#include "RageSurfaceUtils_Zoom.h"
 #include "RageSurfaceUtils.h"
 #include "SongCacheIndex.h"
 #include "RageUtil.h"
@@ -109,17 +111,22 @@ int main(int argc,char** argv)
 	XmlFileUtil::Load(&original,"<Stats><GeneralData><Guid>0123456789abcdef</Guid><NumTotalSongsPlayed>2</NumTotalSongsPlayed><DisplayName>A &amp; B \xf0\x9f\x8e\xb5 \xff</DisplayName><Secret>password</Secret></GeneralData><UserTable><key>private</key></UserTable><SongScores><Song Dir=\"Songs/Test/Song/\"><Steps StepsType=\"dance-single\" Difficulty=\"Hard\"><HighScoreList><NumTimesPlayed>2</NumTimesPlayed></HighScoreList></Steps></Song></SongScores></Stats>",error);
 	RString sanitized=Sanitize(original);assert(utf8_is_valid(sanitized));assert(sanitized.find("\xf0\x9f\x8e\xb5")!=RString::npos);assert(sanitized.find("A &amp; B")!=RString::npos);assert(sanitized.find("password")==RString::npos && sanitized.find("UserTable")==RString::npos);
 	Snapshot s;s.settings.enabled=true;s.settings.repository="test/dashboard";s.settings.branch="dashboard-data";s.settings.profile="local:00000000";s.settings.credential="test";
-	s.guid="0123456789abcdef";s.name="Player";s.stats=sanitized;s.songs=Json::Value(Json::arrayValue);
+	s.guid="0123456789abcdef";s.name="Player";s.stats=sanitized;
 	RString event="<Stats><RecentSongScores><HighScoreForASongAndSteps><Song Dir=\"Songs/Test/Song/\"/><Steps StepsType=\"dance-single\" Difficulty=\"Hard\"/><HighScore><Guid>one</Guid><PlayerGuid>0123456789abcdef</PlayerGuid><DateTime>2026-11-12 12:00:00</DateTime><Score>123</Score><Name>private</Name></HighScore></HighScoreForASongAndSteps></RecentSongScores></Stats>";
 	write("/Save/Upload/one.xml",event);write("/Save/Upload/copy.xml",event);
 	RString other=event;other.Replace("0123456789abcdef","ffffffffffffffff");write("/Save/Upload/other.xml",other);
     write("/Save/test-banner.png",Unbase64("iVBORw0KGgoAAAANSUhEUgAAACAAAAAICAIAAAAX52r4AAAAGUlEQVR4nGP8f+A0Ay0BE01NH7Vg1AKqAADJIQKaMYnVZAAAAABJRU5ErkJggg=="));
-    Json::Value song;song["dir"]="Songs/Test/Song/";song["title"]="Example";song["artist"]="Artist";
-    song["source_banner"]="/Save/test-banner.png";song["charts"]=Json::Value(Json::arrayValue);s.songs.append(song);
+	SongExport song;
+	song.metadata["dir"]="Songs/Test/Song/"; song.metadata["title"]="Example"; song.metadata["artist"]="Artist";
+	song.metadata["charts"]=Json::Value(Json::arrayValue); song.banner="/Save/test-banner.png";
+	s.songs.push_back(song);
 	s.logs={"/Save/Upload/one.xml","/Save/Upload/copy.xml","/Save/Upload/other.xml"};
 	std::atomic<bool> cancel(false);auto progress=[](const RString&){};
 	Export(s,progress,cancel);
 	assert(s.files.size()==5); // snapshot, single unique play, manifest, metadata, banner
+	assert(s.artwork.complete && s.artwork.ready==1 && s.artwork.fallback==0 && s.artwork.missing==0);
+	assert(!s.artwork.uploadCompared && s.artwork.Text().find("uploaded")==RString::npos);
+	assert(parse(read("/Save/Dashboard/pending.json"))["artwork"]["ready"].asUInt()==1);
     assert(s.files.count("profiles/"+s.guid+"/songs/"+Hash("Songs/Test/Song/")+".json"));
 	RString eventPath="profiles/"+s.guid+"/events/"+Hash("one")+".xml";
 	assert(read(s.files.at(eventPath)).find("private")==RString::npos);
@@ -131,7 +138,11 @@ int main(int argc,char** argv)
     }
 	GitHub server;Request req=[&](const RString& m,const RString& p,const RString& b){return server(m,p,b);};
 	RString first=Publish(s,req,progress,cancel);assert(!first.empty());assert(server.commitsMade==1 && server.dispatches==1);
+	assert(s.artwork.uploadCompared && s.artwork.uploaded==1);
+	assert(s.artwork.Text().find("New image files uploaded: 1.")!=RString::npos);
+	assert(parse(read("/Save/Dashboard/last-upload.json"))["image_files_uploaded"].asUInt()==1);
 	assert(Publish(s,req,progress,cancel)==first);assert(server.commitsMade==1 && server.dispatches==2);
+	assert(s.artwork.uploadCompared && s.artwork.uploaded==0);
 	server.failDispatch=true;bool caught=false;try { Publish(s,req,progress,cancel); } catch(const std::exception&) { caught=true; }assert(caught);
 	server.failDispatch=false;Publish(s,req,progress,cancel);assert(server.commitsMade==1);
 	// A new record and ref conflict must preserve the original record.
@@ -152,14 +163,14 @@ int main(int argc,char** argv)
 	// Use a fresh profile so an earlier export cannot hide a failed cache lookup.
 	{
 		Snapshot cached=s;cached.files.clear();cached.logs.clear();cached.guid="abcdef0123456789";
-		cached.stats.Replace(s.guid,cached.guid);cached.songs=Json::Value(Json::arrayValue);
-		Json::Value item=song;item["source_banner"]="/Songs/Test/Song/cache-only.png";
-		cached.songs.append(item);
+		cached.stats.Replace(s.guid,cached.guid);cached.songs.clear();
+		SongExport item=song;item.banner="/Songs/Test/Song/cache-only.png";
+		cached.songs.push_back(item);
 		RString loadError;
 		std::unique_ptr<RageSurface> surface(RageSurfaceUtils::LoadFile("/Save/test-banner.png",loadError));
 		assert(surface && loadError.empty());
-		assert(!FILEMAN->IsAFile(item["source_banner"].asString()));
-		assert(RageSurfaceUtils::SaveSurface(surface.get(),SongCacheIndex::GetCacheFilePath("Banner",item["source_banner"].asString())));
+		assert(!FILEMAN->IsAFile(item.banner));
+		assert(RageSurfaceUtils::SaveSurface(surface.get(),SongCacheIndex::GetCacheFilePath("Banner",item.banner)));
 		cancel=false;Export(cached,progress,cancel);
 		RString path="profiles/"+cached.guid+"/songs/"+Hash("Songs/Test/Song/")+".json";
 		RString banner=parse(read(cached.files.at(path)))["banner"].asString();
@@ -168,7 +179,120 @@ int main(int argc,char** argv)
 		assert(cached.files.count(envelope));
 		assert(!Unbase64(parse(read(cached.files.at(envelope)))["png_base64"].asString()).empty());
 	}
+	// Fresh packs without dedicated banners still export artwork. Distinct image
+	// dimensions verify the selected pixels as well as the diagnostic category.
+	{
+		auto makeImage=[&](const RString& path,int w,int h) {
+			RString error;
+			RageSurface* image=RageSurfaceUtils::LoadFile("/Save/test-banner.png",error);
+			assert(image); RageSurfaceUtils::Zoom(image,w,h);
+			RageFile output; assert(output.Open(path,RageFile::WRITE));
+			assert(RageSurfaceUtils::SavePNG(image,output,error)); assert(output.Flush()==0);
+			output.Close(); delete image;
+		};
+		makeImage("/Save/jacket.png",80,80); makeImage("/Save/background.png",640,480);
+		makeImage("/Save/pack.png",128,64); write("/Save/broken.png","not an image");
+		write("/Save/movie.avi","movie source must never be uploaded");
+		Snapshot fallback=s; fallback.files.clear(); fallback.logs.clear();
+		fallback.guid="fallback01234567"; fallback.stats.Replace(s.guid,fallback.guid);
+		fallback.songs.clear();
+		fallback.unavailableSongs={"Songs/Removed Pack/Old Song/"};
+		auto item=[&](const RString& name,const RString& banner,const RString& jacket,
+			const RString& background,const RString& pack) {
+			SongExport value=song;
+			value.metadata["dir"]=(pack.empty() ? RString("Songs/No Group Art/") : RString("Songs/New Pack/"))+name+"/";
+			value.banner=banner; value.jacket=jacket; value.background=background; value.packBanner=pack;
+			fallback.songs.push_back(value);
+		};
+		item("Banner","/Save/test-banner.png","/Save/jacket.png","/Save/background.png","/Save/pack.png");
+		item("Jacket","/Save/broken.png","/Save/jacket.png","/Save/background.png","/Save/pack.png");
+		item("Background","/Save/missing.png","/Save/broken.png","/Save/background.png","/Save/pack.png");
+		item("Pack","/Save/movie.avi","","/Save/movie.avi","/Save/pack.png");
+		item("Missing","/Save/broken.png","/Save/missing.png","/Save/movie.avi","");
+		item("Empty","","","","");
+		item("Retain","/Save/test-banner.png","","","");
+		item("CachedMovie","/Songs/Test/Song/cache-only.avi","/Save/jacket.png","","");
+		item("CacheJacket","","/Songs/Test/Song/cache-only-jacket.png","","");
+#ifdef HAVE_FFMPEG
+		FILEMAN->Mount("dir",Dirname(__FILE__)+"fixtures/","/dashboard-fixtures/");
+		item("Video","/dashboard-fixtures/dashboard-banner.mp4","/Save/jacket.png","","");
+#endif
+		RString error;
+		std::unique_ptr<RageSurface> cached(RageSurfaceUtils::LoadFile("/Save/test-banner.png",error));
+		assert(RageSurfaceUtils::SaveSurface(cached.get(),SongCacheIndex::GetCacheFilePath("Banner","/Songs/Test/Song/cache-only.avi")));
+		assert(RageSurfaceUtils::SaveSurface(cached.get(),SongCacheIndex::GetCacheFilePath("Jacket",fallback.songs[8].jacket)));
+		// An incompatible native cache entry should allow the next candidate.
+		write(SongCacheIndex::GetCacheFilePath("Banner","/Save/missing.png"),RString(40,'?'));
+		cancel=false; Export(fallback,progress,cancel);
+		const unsigned total=unsigned(fallback.songs.size());
+		if(fallback.artwork.ready!=total-2 || fallback.artwork.fallback!=4 || fallback.artwork.missing!=2)
+			std::cerr<<read("/Save/Dashboard/artwork-report.json")<<std::endl;
+		assert(fallback.artwork.ready==total-2 && fallback.artwork.fallback==4 && fallback.artwork.missing==2);
+		assert(fallback.artwork.unavailable==1 && fallback.artwork.retained==0);
+		Json::Value report=parse(read("/Save/Dashboard/artwork-report.json"));
+		const char* expected[]={"banner","jacket","background","pack_banner","missing","missing","banner","banner","jacket","banner"};
+		const int widths[]={32,80,160,128,0,0,32,32,32,96}, heights[]={8,80,120,64,0,0,8,8,8,36};
+		assert(report["songs"].size()==total+1);
+		for(unsigned i=0;i<total;++i)
+		{
+			const auto& detail=report["songs"][i]; assert(detail["result"].asString()==expected[i]);
+			RString meta="profiles/"+fallback.guid+"/songs/"+Hash(detail["dir"].asString())+".json";
+			RString text=read(fallback.files.at(meta)); assert(text.find("source_")==RString::npos && text.find("/Save/")==RString::npos);
+			RString banner=parse(text)["banner"].asString();
+			if(i==3)
+			{
+				assert(banner.empty()); // Pack art never masks a historically published song banner.
+				RString packPath="profiles/"+fallback.guid+"/packs/"+Hash("Songs/New Pack/")+".json";
+				banner=parse(read(fallback.files.at(packPath)))["banner"].asString();
+			}
+			if(!widths[i]) { assert(banner.empty()); continue; }
+			RString envelope=banner.substr(0,banner.size()-4)+".json";
+			RString png=Unbase64(parse(read(fallback.files.at(envelope)))["png_base64"].asString());
+			assert(banner=="banners/"+Hash(png)+".png"); write("/Save/decoded.png",png);
+			std::unique_ptr<RageSurface> decoded(RageSurfaceUtils::LoadFile("/Save/decoded.png",error));
+			assert(decoded && decoded->w==widths[i] && decoded->h==heights[i]);
+			if(i==9)
+			{
+				assert(detail["method"].asString()=="movie_frame");
+				const int bpp=decoded->fmt.BytesPerPixel;
+				uint32_t pixel=0; memcpy(&pixel,decoded->pixels+10*decoded->pitch+10*bpp,bpp);
+				uint8_t r,g,b; decoded->fmt.GetRGB(pixel,&r,&g,&b); assert(b>200 && r<40 && g<40);
+			}
+		}
+		assert(report["songs"][total]["result"].asString()=="song_unavailable");
+		assert(!report["songs"][1]["attempts"][0]["reason"].asString().empty());
+		for(const auto& file:fallback.files)
+		{
+			assert(file.first.find("artwork-report")==RString::npos);
+			assert(read(file.second).find("movie source must never be uploaded")==RString::npos);
+		}
+		GitHub images; Request request=[&](const RString& m,const RString& p,const RString& b){return images(m,p,b);};
+		images.conflict=true; Publish(fallback,request,progress,cancel);
+		assert(fallback.artwork.uploadCompared && fallback.artwork.uploaded==total-5); // Deduplicated, not twice for the ref retry.
+		Publish(fallback,request,progress,cancel); assert(fallback.artwork.uploaded==0);
+		// A lost/corrupt source retains the old image before a generic fallback.
+		fallback.songs[6].banner="/Save/broken.png";
+		fallback.songs[6].jacket="/Save/jacket.png";
+		fallback.files.clear(); Export(fallback,progress,cancel);
+		assert(fallback.artwork.retained==total-2 && fallback.artwork.fallback==4);
+		assert(!fallback.artwork.uploadCompared); // A new preparation cannot claim a completed upload.
+		report=parse(read("/Save/Dashboard/artwork-report.json"));
+		assert(report["songs"][6]["reuse"].asString()=="retained");
+		assert(report["songs"][6]["banner"]==report["songs"][0]["banner"]);
+		// A new jacket replaces a previously selected pack or background.
+		fallback.songs[3].jacket="/Save/jacket.png";
+		fallback.songs[2].jacket="/Save/jacket.png";
+		// A subsequently installed real banner improves even a retained fallback.
+		fallback.songs[1].banner="/Save/test-banner.png";
+		fallback.files.clear(); Export(fallback,progress,cancel);
+		report=parse(read("/Save/Dashboard/artwork-report.json"));
+		assert(report["songs"][1]["result"].asString()=="banner");
+		assert(report["songs"][2]["result"].asString()=="jacket");
+		assert(report["songs"][3]["result"].asString()=="jacket");
+		assert(report["songs"][0]["reuse"].asString()=="unchanged");
+		assert(report["songs"][1]["banner"]==report["songs"][0]["banner"]);
+	}
 	// Cross-language fixture kept outside the temporary test root when requested.
-	std::cout<<"PASS: setup/retry feedback, validated browser URLs, export privacy/profile filtering, cached banner recovery, GUID preservation, repeat/dispatch retry, atomic conflicts, regression, auth and cancellation."<<std::endl;
+	std::cout<<"PASS: setup/retry feedback, validated browser URLs, export privacy/profile filtering, cached/movie artwork, fallback order, retained images, missing-artwork reports, accepted-image counts, GUID preservation, repeat/dispatch retry, atomic conflicts, regression, auth and cancellation."<<std::endl;
 	return 0;
 }

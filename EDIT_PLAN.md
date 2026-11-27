@@ -330,3 +330,11 @@ real game capture and Python importer with synthetic packs. Commit tested
 changes, build the approved Windows x64 portable ZIP, and verify its source
 revision, archive contents and checksum. Preserve Save, profiles and play logs;
 no personal statistics upload is needed for validation.
+
+Recheck against the November 27 upload found 20 new song directories and zero
+corresponding metadata files. Four DDR Ram charts in the supplied backup declare
+MP4 banners. Use the game's FFmpeg decoder to sample those banners on the export
+worker. Reuse unchanged thumbnails, upgrade lower-priority artwork, and store
+the pack's image once so the dashboard can fill gaps without replacing a song's
+own published artwork. Verify both the older export format and the new optional
+pack records.

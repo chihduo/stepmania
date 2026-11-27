@@ -818,3 +818,26 @@ The user approved implementing artwork fallbacks and visible upload diagnostics,
 including an updated Windows package. Work is confined to the engine exporter,
 its tests and documentation. Existing theme/dancer work is preserved. Preparing
 regressions and a synthetic export/import check before packaging.
+
+The recheck accounted for all 20 new song IDs since November 22 in the profile,
+with zero corresponding song metadata records. The supplied November 22 cache
+lists MP4 banners for all four newly played DDR Ram songs and a dedicated PNG
+for SKY HIGH. The 15 Anime Toshokan entries postdate that backup.
+
+The exporter now samples declared movie banners using the bundled FFmpeg
+decoder, tries song jackets and backgrounds, and publishes one pack reference
+per virtual pack directory. Unchanged thumbnails are reused. Local source
+rankings allow a better image to replace an earlier fallback and preserve
+previously recovered images. The per-song report, file fingerprints and source
+paths stay local. The dashboard accepts optional pack records and gives an
+existing song image priority over pack art.
+
+The native tests cover a short H.264 video with a differently colored opening,
+cached-only images, corrupt or missing sources, fallback upgrades, deduplication
+and upload retries. A real 4:3 upload screen exported six synthetic plays. The
+dashboard displayed the blue movie frame, jacket, background and one shared pack
+image for two songs. One installed song had no usable art, and one older folder
+was unavailable. The screen reported both cases. The existing public data was
+also rebuilt locally: all 2,487 song rows, 6,146 recorded plays, recent history,
+aggregates and 1,705 referenced image files matched the live revision. The
+dashboard importer checkpoint is cd0f13c. Windows packaging follows.

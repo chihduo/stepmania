@@ -4,11 +4,11 @@
 #define RAGE_SURFACE_SAVE_PNG_H
 
 struct RageSurface;
-class RageFile;
+class RageFileBasic;
 /** @brief Utility functions for the RageSurfaces. */
 namespace RageSurfaceUtils
 {
-	bool SavePNG( RageSurface *pImg, RageFile &f, RString &sError );
+	bool SavePNG( RageSurface *pImg, RageFileBasic &f, RString &sError );
 };
 
 #endif

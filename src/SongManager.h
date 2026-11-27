@@ -71,6 +71,7 @@ public:
 	bool IsGroupNeverCached(const RString& group) const;
 
 	RString GetSongGroupBannerPath( RString sSongGroup ) const;
+	static RString FindGroupBanner(const RString& groupDir);
 	//RString GetSongGroupBackgroundPath( RString sSongGroup ) const;
 	void GetSongGroupNames( vector<RString> &AddTo ) const;
 	bool DoesSongGroupExist( RString sSongGroup ) const;

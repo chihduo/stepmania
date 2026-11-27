@@ -5,7 +5,7 @@
 #include "RageSurface_Save_PNG.h"
 #include "RageSurface.h"
 #include "RageSurfaceUtils.h"
-#include "RageFile.h"
+#include "RageFileBasic.h"
 #include "RageLog.h"
 #include "RageUtil.h"
 
@@ -29,7 +29,7 @@ static void SafePngError( png_struct *pPng, const RString &sStr )
 
 static void RageFile_png_write( png_struct *pPng, png_byte *pData, png_size_t iSize )
 {
-	RageFile *pFile = (RageFile *) png_get_io_ptr(pPng);
+	auto* pFile = static_cast<RageFileBasic*>(png_get_io_ptr(pPng));
 
 	int iGot = pFile->Write( pData, iSize );
 	if( iGot == -1 )
@@ -38,7 +38,7 @@ static void RageFile_png_write( png_struct *pPng, png_byte *pData, png_size_t iS
 
 static void RageFile_png_flush( png_struct *pPng )
 {
-	RageFile *pFile = (RageFile *) png_get_io_ptr(pPng);
+	auto* pFile = static_cast<RageFileBasic*>(png_get_io_ptr(pPng));
 
 	int iGot = pFile->Flush();
 	if( iGot == -1 )
@@ -65,7 +65,7 @@ static void PNG_Warning( png_struct *png, const char *warning )
 
 /* Since libpng forces us to use longjmp, this function shouldn't create any C++
  * objects, and needs to watch out for memleaks. */
-static bool RageSurface_Save_PNG( RageFile &f, char szErrorbuf[1024], RageSurface *pImgIn )
+static bool RageSurface_Save_PNG( RageFileBasic &f, char szErrorbuf[1024], RageSurface *pImgIn )
 {
 	bool bAlpha = pImgIn->format->Amask != 0;
 	RageSurface *pImg;
@@ -126,7 +126,7 @@ static bool RageSurface_Save_PNG( RageFile &f, char szErrorbuf[1024], RageSurfac
 	return true;
 }
 
-bool RageSurfaceUtils::SavePNG( RageSurface *pImg, RageFile &f, RString &sError )
+bool RageSurfaceUtils::SavePNG( RageSurface *pImg, RageFileBasic &f, RString &sError )
 {
 	char szErrorBuf[1024];
 	if( !RageSurface_Save_PNG(f, szErrorBuf, pImg) )

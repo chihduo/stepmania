@@ -778,15 +778,23 @@ RageSurface *RageSurfaceUtils::LoadSurface( RString file )
 	if( f.Read( &h, sizeof(h) ) != sizeof(h) )
 		return nullptr;
 
+	// Reject incomplete or incompatible cache files before allocating their pixels.
+	if(h.width <= 0 || h.height <= 0 ||
+		(h.bpp != 8 && h.bpp != 16 && h.bpp != 24 && h.bpp != 32) ||
+		int64_t(h.width) * h.bpp > INT_MAX || h.pitch != int64_t(h.width) * (h.bpp / 8))
+		return nullptr;
+
 	RageSurfacePalette palette;
 	if( h.bpp == 8 )
 	{
 		if( f.Read( &palette.ncolors, sizeof(palette.ncolors) ) != sizeof(palette.ncolors) )
 			return nullptr;
-		ASSERT_M( palette.ncolors <= 256, ssprintf("%i", palette.ncolors) );
+		if( palette.ncolors < 0 || palette.ncolors > 256 ) return nullptr;
 		if( f.Read( palette.colors, palette.ncolors * sizeof(RageSurfaceColor) ) != int(palette.ncolors * sizeof(RageSurfaceColor)) )
 			return nullptr;
 	}
+
+	if(int64_t(h.pitch) * h.height != f.GetFileSize() - f.Tell()) return nullptr;
 
 	// Create the surface.
 	RageSurface *img = CreateSurface( h.width, h.height, h.bpp,

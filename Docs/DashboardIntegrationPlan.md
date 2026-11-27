@@ -66,3 +66,10 @@ Save/Dashboard/artwork-report.json rather than publishing filesystem paths.
 Validate fallback priority, failure handling, cache-only images, idempotence and
 the unchanged Python import contract. The user has now approved a new Windows
 package containing these improvements and the earlier lookup fixes.
+
+The recheck found declared MP4 banners among the affected tracks. Sample those
+with bundled FFmpeg, reuse unchanged thumbnails, and upgrade fallback artwork
+as better sources become available. Publish optional pack references separately
+so Pages can keep older song images and share one thumbnail across missing
+songs. Test a real movie frame, legacy exports, exact pack identity, and an
+upgrade from shared to song-specific artwork.
