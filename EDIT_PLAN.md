@@ -344,3 +344,7 @@ Windows x64 build 23.1 includes the MSVC link correction in `d34a598fb8`.
 A second export from the packaged executable verified that installing a pack
 fills artwork for its new play and an earlier song without replaying it.
 [Windows build 23.1](https://github.com/chihduo/stepmania/actions/runs/46032487630)
+
+## Upload menu focus
+
+Completed the plain-label change from `bcb2773e3c` and promoted `45a213d6d4` so build 23.1 can use the same focus style with a single Chiikawa metrics update.

@@ -104,7 +104,7 @@ void ScreenDashboardUpload::Refresh()
 		{
 			bool selected=i==m_Selection;
 			auto& action=m_Actions[i];
-			action.SetText((selected?">  ":"")+RString(choices[i]));
+			action.SetText(choices[i]);
 			action.StopTweening(); action.BeginTweening(.1f);
 			action.SetZoom((selected?1.f:.75f)*m_LayoutScale);
 			action.SetDiffuse(selected?RageColor(.45f,.85f,1,1):RageColor(1,1,1,1));

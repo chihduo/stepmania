@@ -64,7 +64,9 @@ The editor shows the profile name and uses dark text on cream, with mint selecti
 
 ## Upload Statistics
 
-The upload menu uses the title menu’s bold font, with a larger selected option.
+The upload menu marks the selected action with the title menu’s larger pink
+text. On Windows build 23.1, close the game, replace the Chiikawa theme’s
+metrics file and restart to remove the old `>` prefix. [metrics.ini](metrics.ini)
 A prominent status headline uses a soft shadow and blue for progress, green for
 success, amber for warnings, or rose for errors. Details wrap beneath it, and
 unavailable actions explain why they cannot proceed. See the
