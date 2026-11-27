@@ -316,8 +316,8 @@
   "promoted_feature_commit": "1a2637a9ca",
   "gameplay_cutouts": false,
   "dashboard_upload": {
-    "theme_source_commit": "dfba79087a",
-    "engine_source_commit": "7c8b62f24f",
+    "theme_source_commit": "45a213d6d4",
+    "engine_source_commit": "bcb2773e3c",
     "action_font": "_roboto condensed Bold 48px",
     "selected_zoom": 1.0,
     "unselected_zoom": 0.75,
@@ -330,7 +330,7 @@
       "error": "#b13e60"
     },
     "native_capture": "Docs/theme-preview/chiikawa/native/dashboard-upload.png",
-    "capture_sha256": "95567a9558885353d7587904286bf8afee14b3f4fa53c5d87925aba07907e435"
+    "capture_sha256": "c0ddc300cd28c718855eb8232f9c6dced020f10f4e5c7eb3b11c7e2b762413eb"
   },
   "gameplay_timing": {
     "theme_source_commit": "367b0bfe32",
@@ -364,8 +364,8 @@
       },
       {
         "file": "Themes/chiikawa/metrics.ini",
-        "sha256": "cfffac750c6fda14c8a0ad3bac53cd013a326b26311bac58528e775494a47015",
-        "bytes": 1482
+        "sha256": "4969d29934b60d4c1c446384ca7d0d0b3f6673b717b2816f021f481d571f368b",
+        "bytes": 1652
       }
     ],
     "native_capture": "Docs/theme-preview/chiikawa/native/profile-edit.png",

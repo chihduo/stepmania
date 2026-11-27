@@ -868,3 +868,7 @@ official build needs the runtime files in `Program/`, `Themes/` and
 `Data/Footnotes/`. The November 23 local package already has `Data/Footnotes/`.
 Merge the updated folders into the existing installation, keep `Save/` and
 `Songs/`, then select **Upload Statistics** with the affected packs installed.
+
+## Upload menu focus
+
+The Windows build 23.1 executable under Wine displayed the old `>` on the selected label. Replacing `Themes/chiikawa/metrics.ini` removed it on entry and on every focus change. All five actions, Up/Down wrap and return to the title passed with uploads disabled. Linux verification also passed at 16:9 and 4:3. The release includes the plain-label engine change for subsequent builds.
