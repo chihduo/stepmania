@@ -804,3 +804,17 @@ Promotion checks pass: exact selected-file comparison, 22 release hashes, 45 loc
 ## Timing labels beneath the score
 
 Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-position presets share the same timing row, with 7.7 pixels of clearance below the score at peak pulse and 5.1 pixels at 640×480. All seven native cases pass, including simultaneous three-digit offsets, P2 and reverse with Mini. The portable theme update is `out/lua-updates/StepMania-gameplay-offsets-below-score.zip`.
+
+
+## Artwork for newly installed song packs
+
+The latest successful dashboard upload contains new play records but no new
+song metadata or images. Existing source fixes resolve serialized SongIDs and
+read Cache/Banner correctly; the last successful GitHub Windows build predates
+both. A newer local package also exists, so the player's installed revision
+cannot be inferred from the CI history alone.
+
+The user approved implementing artwork fallbacks and visible upload diagnostics,
+including an updated Windows package. Work is confined to the engine exporter,
+its tests and documentation. Existing theme/dancer work is preserved. Preparing
+regressions and a synthetic export/import check before packaging.

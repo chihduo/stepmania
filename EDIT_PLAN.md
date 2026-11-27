@@ -312,3 +312,21 @@ Completed: selectively promote gameplay checkpoint `d13ed4dbe1`. Lower normal-sc
 ## Timing labels beneath the score
 
 Completed the preview adjustment from `367b0bfe32`. Raise both top receptor presets 22 player units and place their timing labels just below the score bar. Seven native gameplay checks cover pulse clearance and projector resolution.
+
+
+## Artwork for newly installed song packs
+
+Implement the approved banner solution on main. Capture dedicated banners,
+jackets, still backgrounds and pack banners for every played song that resolves
+in the loaded song library. Try cached/native images, retain previously exported
+artwork, and use jacket → background → pack artwork when a song has no usable
+banner. Export only bounded PNG thumbnails; keep source paths and diagnostics
+local. Report ready, fallback, retained, missing and unavailable-song counts in
+the upload screen, plus the number of new image files accepted by GitHub.
+
+Add native regressions for fallback priority, unreadable images, cache-only
+artwork, retained images, repeat uploads and private source paths. Verify the
+real game capture and Python importer with synthetic packs. Commit tested
+changes, build the approved Windows x64 portable ZIP, and verify its source
+revision, archive contents and checksum. Preserve Save, profiles and play logs;
+no personal statistics upload is needed for validation.
