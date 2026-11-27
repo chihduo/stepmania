@@ -800,3 +800,7 @@ Promoted gameplay checkpoint `d13ed4dbe1`: Normal -120 → -108 and Lower -101 �
 Six isolated native cases pass: Normal/Lower, P1/P2, centered 4:3, reverse with 50% Mini and Classic. Synthetic 12/35/123/180 ms labels confirm an eight-pixel minimum gap at peak size, and captures show score/receptor clearance. Logs contain no Lua command errors; focused theme checks and Lua syntax pass. Updated the guide and native preview. No executable was rebuilt or workflow triggered; the two Lua files can be copied into the existing portable installation. The upload-menu preview is not included in this promotion.
 
 Promotion checks pass: exact selected-file comparison, 22 release hashes, 45 local documentation links and diff whitespace. The Lua-only package is `out/lua-updates/StepMania-gameplay-lower-receptors-larger-offsets.zip`.
+
+## Timing labels beneath the score
+
+Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-position presets share the same timing row, with 7.7 pixels of clearance below the score at peak pulse and 5.1 pixels at 640×480. All seven native cases pass, including simultaneous three-digit offsets, P2 and reverse with Mini. The portable theme update is `out/lua-updates/StepMania-gameplay-offsets-below-score.zip`.

@@ -308,3 +308,7 @@ Completed: promote `1a2637a9ca` with dark profile-editor/keypad text, mint/pink 
 ## Lower receptors and larger timing numbers
 
 Completed: selectively promote gameplay checkpoint `d13ed4dbe1`. Lower normal-scroll receptors another 12 theme pixels and enlarge timing text to 1.2 with lane-aware width limits at its 1.32 pulse peak. Native checks cover six layouts with at least eight theme pixels between adjacent labels. Package the two Lua files for existing installations; no executable build. The upload-menu preview remains on the feature branch.
+
+## Timing labels beneath the score
+
+Completed the preview adjustment from `367b0bfe32`. Raise both top receptor presets 22 player units and place their timing labels just below the score bar. Seven native gameplay checks cover pulse clearance and projector resolution.

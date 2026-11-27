@@ -333,26 +333,26 @@
     "capture_sha256": "95567a9558885353d7587904286bf8afee14b3f4fa53c5d87925aba07907e435"
   },
   "gameplay_timing": {
-    "theme_source_commit": "d13ed4dbe1",
+    "theme_source_commit": "367b0bfe32",
     "position_script": "Themes/default/Scripts/03 Gameplay.lua",
-    "position_script_sha256": "f89f0346e74bc28b028a47c40110550b00e6d1bd8bf57076ca1e6a7b2dbceea6",
+    "position_script_sha256": "29298102094a110f757b7559fe038c106e7c0ece0d6adce58db3467578efe049",
     "label_script": "Themes/default/Graphics/Player judgment/default.lua",
-    "label_script_sha256": "f0eb7cbd5ac06e9399b424c3b2cc9df1f3ca9d0058d8cfa19dbb0646fd398d58",
+    "label_script_sha256": "e14bdafe4629857088ff16962aa54bf6c40b39e55241cf24d16e676deb7a4bfe",
     "label_zoom": 1.2,
     "label_peak_zoom": 1.32,
     "label_peak_gap_theme_pixels": 8,
-    "normal_scroll_shift_theme_pixels": 36,
+    "normal_scroll_shift_theme_pixels": 14,
     "standard_y": {
-      "Normal": -108,
-      "Lower": -89
+      "Normal": -130,
+      "Lower": -111
     },
     "reverse_y": {
       "Normal": 144,
       "Lower": 145
     },
     "native_capture": "Docs/theme-preview/chiikawa/native/gameplay-timing.png",
-    "capture_sha256": "e27f5a1c45123beb427bc62e090c9a8f19da65427b2f1287f60d7a344d3b8671",
-    "verification": "Native Linux: Normal/Lower, P1/P2, centered 4:3, reverse with Mini, and Classic; adjacent two/three-digit labels retain an eight-theme-pixel gap at peak pulse. Existing executable, no build."
+    "capture_sha256": "efafbc942487f0574b785fb05dcf7a06f93918af3ae60ba209e36402f6aef729",
+    "verification": "Seven native Linux cases cover Normal/Lower, P1/P2, centered 4:3, reverse with Mini, Classic and 640×480. At peak zoom the standard-scroll labels clear the score by 7.7 pixels at 720p and 5.1 pixels at 480p. Adjacent labels retain eight player units of clearance."
   },
   "profile_editor": {
     "theme_source_commit": "1a2637a9ca",

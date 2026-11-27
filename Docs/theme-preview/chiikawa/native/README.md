@@ -30,16 +30,12 @@ changes and persistence after restarting. This is the **Edit** action under
 
 Gameplay uses the **silent dancing background movie**, with 45% background brightness and a background-free synthetic chart. This image shows 0.9x playback after a brief autoplay interruption produces a visible life-history dip. [Watch the 40-second control demonstration](../../../media/live-speed-demo.mp4) or [the full 30-second background movie](../../../../Themes/chiikawa/Movies/ddr-trio-loop.mp4).
 
-![Per-lane timing labels separated from the score bar above the lowered receptor row](gameplay-timing.png)
+![Four timing numbers just below the score bar, each above its receptor](gameplay-timing.png)
 
-The **2026-11-27** timing-layout capture shows the top receptor row another
-12 theme pixels lower (18 screen pixels at 720p) and timing text 20% taller.
-Long labels compress horizontally to retain an eight-theme-pixel gap between
-lanes even during their size pulse. The labels remain clear of the score bar and
-receptors. This applies to both Normal and Lower note positions in Chiikawa and
-Classic; reverse-scroll anchors are unchanged.
-This unedited native capture uses the synthetic Timing Layers chart, autoplay,
-Pro Timing, and the existing Linux StepMania 6.0 executable.
+This 1280×720 gameplay capture shows timing labels directly beneath the score bar.
+At peak zoom the letters have about eight pixels of clearance above them. The
+Normal and Lower note positions share this label row. The screenshot uses the
+Timing Layers chart, autoplay and Pro Timing on the Linux StepMania 6.0 build.
 
 ![Chiikawa evaluation with the completed life graph and paired character decoration](../../../media/evaluation.png)
 

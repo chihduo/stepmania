@@ -85,7 +85,10 @@ local function PositionLaneTiming(root, actor, column)
 	local reverseY = THEME:GetMetric("Player", "ReceptorArrowsYReverse");
 	local receptorMiddle = (standardY + reverseY) / 2;
 	local reversePercent = playerOptions:GetReversePercentForColumn(column - 1);
-	local outsideOffset = reversePercent > 0.5 and 52 or -52;
+	-- The Lower preset moves the arrows down. Keep the upscroll labels on the
+	-- Normal row under the score bar while still following per-lane effects.
+	local presetDrop = math.max(0, standardY - GetTapPosition("Standard", "Normal"));
+	local outsideOffset = reversePercent > 0.5 and 52 or -52 - presetDrop;
 
 	-- Reserve a lane-width slot even at the pulse's largest zoom. Only compress
 	-- long strings horizontally; retain the enlarged height for readability.
