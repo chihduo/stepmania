@@ -13,6 +13,9 @@
 #include <chrono>
 #include <cstdio>
 #include <windows.h>
+extern "C" {
+#include <libavutil/log.h>
+}
 
 namespace DashboardMovie
 {
@@ -98,6 +101,26 @@ RageSurface* ReadFrame(FILE* file)
 			return nullptr;
 	return fgetc(file) == EOF && !ferror(file) ? frame.release() : nullptr;
 }
+
+int WriteFrame(const char* extension)
+{
+	File output(fopen("frame", "wbx"), fclose);
+	if (!output) return WorkerError;
+	RString error;
+	std::unique_ptr<RageSurface> frame(RageSurfaceUtils::LoadMovieThumbnail(
+		RString("/source.") + extension, MaxSize, error));
+	if (!frame)
+	{
+		fwrite(error.data(), 1, std::min<size_t>(512, error.size()), output.get());
+		return NoFrame;
+	}
+	uint32_t size[] = { uint32_t(frame->w), uint32_t(frame->h) };
+	if (fwrite(size, sizeof(size), 1, output.get()) != 1) return WorkerError;
+	for (int row = 0; row < frame->h; ++row)
+		if (fwrite(frame->pixels + row * frame->pitch, 4, frame->w, output.get()) != size_t(frame->w))
+			return WorkerError;
+	return fclose(output.release()) == 0 ? 0 : WorkerError;
+}
 }
 
 int RunWorker(const char* extension)
@@ -115,30 +138,20 @@ int RunWorker(const char* extension)
 	// RageFileManager changes the current directory on construction. Restore the
 	// private directory before mounting it. Do not open game logs or load a profile.
 	RageThreadRegister thread("Dashboard movie thumbnail");
-	LuaManager lua;
-	RageFileManager files("StepMania.exe");
-	FILEMAN = &files;
-	if (!SetCurrentDirectoryW(dir.data()) || !files.Mount("dirro", ".", "/") ||
-		!files.Mount("mem", "(worker logs)", "/Logs/")) return WorkerError;
-	RageLog log;
-	LOG = &log;
-
-	File output(fopen("frame", "wbx"), fclose);
-	if (!output) return WorkerError;
-	RString error;
-	std::unique_ptr<RageSurface> frame(RageSurfaceUtils::LoadMovieThumbnail(
-		RString("/source.") + extension, MaxSize, error));
-	if (!frame)
+	LUA = new LuaManager;
+	FILEMAN = new RageFileManager("StepMania.exe");
+	int status = WorkerError;
+	if (SetCurrentDirectoryW(dir.data()) && FILEMAN->Mount("dirro", ".", "/"))
 	{
-		fwrite(error.data(), 1, std::min<size_t>(512, error.size()), output.get());
-		return NoFrame;
+		LOG = new RageLog(false);
+		// The parent records the decoder result. A GUI worker has no console.
+		av_log_set_level(AV_LOG_QUIET);
+		status = WriteFrame(extension);
+		SAFE_DELETE(LOG);
 	}
-	uint32_t size[] = { uint32_t(frame->w), uint32_t(frame->h) };
-	if (fwrite(size, sizeof(size), 1, output.get()) != 1) return WorkerError;
-	for (int row = 0; row < frame->h; ++row)
-		if (fwrite(frame->pixels + row * frame->pitch, 4, frame->w, output.get()) != size_t(frame->w))
-			return WorkerError;
-	return fclose(output.release()) == 0 ? 0 : WorkerError;
+	SAFE_DELETE(FILEMAN);
+	SAFE_DELETE(LUA);
+	return status;
 }
 
 RageSurface* Load(const RString& path, const std::atomic<bool>& cancel, RString& error)

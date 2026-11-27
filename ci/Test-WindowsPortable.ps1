@@ -110,9 +110,19 @@ $runtimeGeneratedPaths = @(
 $movieTest = Join-Path ([IO.Path]::GetTempPath()) ("StepMania movie " + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $movieTest | Out-Null
 try {
-    Copy-Item (Join-Path $PSScriptRoot "../src/tests/fixtures/dashboard-banner.mp4") (Join-Path $movieTest "source.mp4")
-    [IO.File]::WriteAllBytes((Join-Path $movieTest "source.avi"), [byte[]]::new(0))
-    foreach ($extension in "mp4", "avi") {
+    $fixtures = Join-Path $PSScriptRoot "../src/tests/fixtures"
+    $movies = @(
+        @{ Name = "blue MP4"; Extension = "mp4"; Width = 96; Height = 36; Channel = 2 },
+        @{ Name = "green Xvid AVI"; Extension = "avi"; Width = 160; Height = 50; Channel = 1 },
+        @{ Name = "empty AVI"; Extension = "avi"; Width = 0 }
+    )
+    foreach ($movie in $movies) {
+        $extension = $movie.Extension
+        $source = Join-Path $movieTest "source.$extension"
+        if ($movie.Width) {
+            Copy-Item -LiteralPath (Join-Path $fixtures "dashboard-banner.$extension") -Destination $source
+        }
+        else { [IO.File]::WriteAllBytes($source, [byte[]]::new(0)) }
         $worker = Start-Process -FilePath $executablePath -WorkingDirectory $movieTest `
             -ArgumentList "--dashboard-movie-thumbnail", $extension -PassThru
         try {
@@ -122,19 +132,24 @@ try {
                 throw "Dashboard movie worker timed out on $extension."
             }
             $framePath = Join-Path $movieTest "frame"
-            if ($extension -eq "mp4") {
+            if ($movie.Width) {
                 if ($worker.ExitCode -ne 0) { throw "Movie thumbnail worker exited with code $($worker.ExitCode)." }
                 $frame = [IO.File]::ReadAllBytes($framePath)
-                if ($frame.Length -ne (8 + 96 * 36 * 4) -or
-                    [BitConverter]::ToUInt32($frame, 0) -ne 96 -or [BitConverter]::ToUInt32($frame, 4) -ne 36 -or
-                    $frame[8] -gt 40 -or $frame[9] -gt 40 -or $frame[10] -lt 200) {
-                    throw "The dashboard worker did not return the expected blue movie frame."
+                if ($frame.Length -ne (8 + $movie.Width * $movie.Height * 4) -or
+                    [BitConverter]::ToUInt32($frame, 0) -ne $movie.Width -or
+                    [BitConverter]::ToUInt32($frame, 4) -ne $movie.Height -or $frame[8 + $movie.Channel] -lt 200) {
+                    throw "The dashboard worker returned the wrong frame for $($movie.Name)."
+                }
+                foreach ($channel in (0..2)) {
+                    if ($channel -ne $movie.Channel -and $frame[8 + $channel] -gt 40) {
+                        throw "Unexpected pixel color for $($movie.Name)."
+                    }
                 }
             }
             elseif ($worker.ExitCode -ne 2 -or (Get-Item -LiteralPath $framePath).Length -eq 0) {
                 throw "The dashboard worker did not report the empty AVI as unreadable."
             }
-            Remove-Item -LiteralPath $framePath
+            Remove-Item -LiteralPath $framePath, $source
         }
         finally { $worker.Dispose() }
     }

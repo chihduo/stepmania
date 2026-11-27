@@ -7,6 +7,7 @@ class RageLog
 {
 public:
 	RageLog();
+	explicit RageLog(bool openTimeLog);
 	~RageLog();
 	
 	void Trace( const char *fmt, ... ) PRINTF(2,3);
