@@ -123,6 +123,7 @@ try {
             Copy-Item -LiteralPath (Join-Path $fixtures "dashboard-banner.$extension") -Destination $source
         }
         else { [IO.File]::WriteAllBytes($source, [byte[]]::new(0)) }
+        Write-Host "Checking dashboard thumbnail for $($movie.Name)."
         $worker = Start-Process -FilePath $executablePath -WorkingDirectory $movieTest `
             -ArgumentList "--dashboard-movie-thumbnail", $extension -PassThru
         try {
@@ -133,7 +134,10 @@ try {
             }
             $framePath = Join-Path $movieTest "frame"
             if ($movie.Width) {
-                if ($worker.ExitCode -ne 0) { throw "Movie thumbnail worker exited with code $($worker.ExitCode)." }
+                if ($worker.ExitCode -ne 0) {
+                    $bytes = if (Test-Path -LiteralPath $framePath) { (Get-Item -LiteralPath $framePath).Length } else { 0 }
+                    throw "Movie worker for $($movie.Name) exited with code $($worker.ExitCode) after writing $bytes bytes."
+                }
                 $frame = [IO.File]::ReadAllBytes($framePath)
                 if ($frame.Length -ne (8 + $movie.Width * $movie.Height * 4) -or
                     [BitConverter]::ToUInt32($frame, 0) -ne $movie.Width -or
