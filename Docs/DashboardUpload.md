@@ -111,6 +111,13 @@ unsupported codecs. It also lists songs the game could no longer locate. This
 report and the thumbnail index stay on your PC. Keep `Save/Dashboard/outbox`
 when upgrading so the game retains previously exported and recovered artwork.
 
+If the game closes while preparing artwork, copy `Logs/log.txt` from your
+portable game folder before starting the game again. Look at the last
+`Preparing song artwork` or `Dashboard artwork` entry. The game writes the
+song folder and the image, cached file or movie it is about to read to disk
+before opening it. `LogToDisk=1` in the `[Options]` section of
+`Save/Preferences.ini` enables this local log.
+
 The data branch stores statistics under `profiles/<guid>/` and content-addressed
 banner envelopes under `banners/`. GitHub Actions verifies and converts the banner
 envelopes into ordinary PNGs at the website's `/banners/` URLs. A repository's data

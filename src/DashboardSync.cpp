@@ -11,6 +11,7 @@
 #include "RageFile.h"
 #include "RageFileManager.h"
 #include "RageFileDriverMemory.h"
+#include "RageLog.h"
 #include "RageSurface.h"
 #include "RageSurface_Load.h"
 #include "RageSurface_Save_PNG.h"
@@ -318,17 +319,20 @@ static RString MakeThumbnail(Snapshot& s,const ArtworkCandidate& candidate,const
 	if(installed && type==FT_Bitmap)
 	{
 		method="image";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: reading %s \"%s\"", candidate.kind, path.c_str()));
 		image=RageSurfaceUtils::LoadFile(path,error);
 	}
 	if(!image && FILEMAN->IsAFile(cached))
 	{
 		method="cache";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: reading cached %s \"%s\"", candidate.kind, cached.c_str()));
 		image=RageSurfaceUtils::LoadSurface(cached);
 	}
 #ifdef HAVE_FFMPEG
 	if(!image && installed && type==FT_Movie && RString(candidate.kind)=="banner")
 	{
 		method="movie_frame";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: decoding movie %s \"%s\"", candidate.kind, path.c_str()));
 		image=RageSurfaceUtils::LoadMovieThumbnail(path,160,error);
 	}
 #endif
@@ -452,10 +456,12 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 	for(size_t i=0;i<s.songs.size();++i)
 	{
 		CheckCancel(cancel);
-		progress(ssprintf("Preparing song artwork: %u / %u",unsigned(i+1),unsigned(s.songs.size())));
+		const RString position=ssprintf("Preparing song artwork: %u / %u",unsigned(i+1),unsigned(s.songs.size()));
+		progress(position);
 		const auto& song=s.songs[i];
 		Json::Value metadata=song.metadata, detail;
 		const RString dir=metadata["dir"].asString(), pack=PackDirectory(dir);
+		LOG->TraceFlushed(position+" - "+dir);
 		const RString metaPath=prefix+"songs/"+Hash(dir)+".json";
 		detail["dir"]=dir; detail["title"]=metadata["title"];
 
@@ -524,6 +530,8 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 	Write(ROOT+"artwork-report.json",Json(report));
 	Write(ROOT+"pending.json",Json(pending));
 	s.artwork.complete=true;
+	LOG->TraceFlushed(ssprintf("Dashboard artwork complete: %u ready, %u missing, %u song folders unavailable.",
+		s.artwork.ready, s.artwork.missing, s.artwork.unavailable));
 }
 static RString HttpError(int code)
 {

@@ -76,7 +76,8 @@ enum
 
 	/* Whether this line should be loud when written to log.txt (warnings). */
 	WRITE_LOUD = 0x04,
-	WRITE_TO_TIME= 0x08
+	WRITE_TO_TIME= 0x08,
+	FLUSH_LOG = 0x10
 };
 
 RageLog::RageLog(): m_bLogToDisk(false), m_bInfoToDisk(false),
@@ -206,6 +207,11 @@ void RageLog::Trace( const char *fmt, ... )
 	Write( 0, sBuff );
 }
 
+void RageLog::TraceFlushed( const RString &message )
+{
+	Write( FLUSH_LOG, message );
+}
+
 /* Use this for more important information; it'll always be included
  * in crash dumps. */
 void RageLog::Info( const char *fmt, ... )
@@ -307,6 +313,8 @@ void RageLog::Write( int where, const RString &sLine )
 	}
 	if( m_bFlush || (where & WRITE_TO_INFO) )
 		Flush();
+	else if( (where & FLUSH_LOG) && m_bLogToDisk && g_fileLog->IsOpen() )
+		g_fileLog->Flush();
 }
 
 
