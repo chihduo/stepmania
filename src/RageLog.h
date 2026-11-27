@@ -10,6 +10,8 @@ public:
 	~RageLog();
 	
 	void Trace( const char *fmt, ... ) PRINTF(2,3);
+	// Keep the last operation on disk if a worker or a native decoder stops abruptly.
+	void TraceFlushed( const RString &message );
 	void Warn( const char *fmt, ... ) PRINTF(2,3);
 	void Info( const char *fmt, ... ) PRINTF(2,3);
 	// Time is purely for writing profiling time data to the time log. -Kyz
