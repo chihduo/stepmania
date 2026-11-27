@@ -32,10 +32,12 @@ Gameplay uses the **silent dancing background movie**, with 45% background brigh
 
 ![Per-lane timing labels separated from the score bar above the lowered receptor row](gameplay-timing.png)
 
-The **2026-11-14** timing-layout capture shows the top receptor row moved down by
-24 theme pixels (36 screen pixels at 720p). The timing labels follow the arrows,
-leaving a visible gap below the score bar. This applies to both Normal and Lower
-note positions in Chiikawa and Classic; reverse-scroll anchors are unchanged.
+The **2026-11-27** timing-layout capture shows the top receptor row another
+12 theme pixels lower (18 screen pixels at 720p) and timing text 20% taller.
+Long labels compress horizontally to retain an eight-theme-pixel gap between
+lanes even during their size pulse. The labels remain clear of the score bar and
+receptors. This applies to both Normal and Lower note positions in Chiikawa and
+Classic; reverse-scroll anchors are unchanged.
 This unedited native capture uses the synthetic Timing Layers chart, autoplay,
 Pro Timing, and the existing Linux StepMania 6.0 executable.
 
