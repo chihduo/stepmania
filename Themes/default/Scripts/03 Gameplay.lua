@@ -4,20 +4,15 @@
 -- at this moment right now -freem
 
 -- for example, not every theme wants to worry about custom receptor positions.
--- Lower the normal-scroll row by 36 theme pixels so per-lane timing labels
--- clear the score bar. Preserve the Normal/Lower spacing and reverse positions.
+-- Player-relative anchors for the Normal and Lower receptor rows.
 local tNotePositions = {
-	Normal = { -108, 144, },
-	Lower = { -89, 145, }
+	Normal = { -130, 144, },
+	Lower = { -111, 145, }
 }
 
-function GetTapPosition( sType )
-	local  bCategory = (sType == 'Standard') and 1 or 2
-	-- true: Normal
-	-- false: Lower
-	local bPreference = ThemePrefs.Get("NotePosition") and "Normal" or "Lower"
-	local tNotePos = tNotePositions[bPreference]
-	return tNotePos[bCategory]
+function GetTapPosition( sType, position )
+	position = position or (ThemePrefs.Get("NotePosition") and "Normal" or "Lower")
+	return tNotePositions[position][sType == 'Standard' and 1 or 2]
 end
 
 -- Keep the combo readable by drawing it after the note field.  Do not honor an

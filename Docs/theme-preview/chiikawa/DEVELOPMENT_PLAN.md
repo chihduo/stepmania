@@ -214,3 +214,7 @@ Completed the requested preview: remove the engine's `>` prefix and match the ti
 ## Lower receptors and larger timing numbers
 
 Completed: lower normal-scroll receptors another 12 theme pixels in both Note Positions settings and enlarge timing labels from 1.0 to 1.2, with a 1.32 pulse peak. Limit long strings to the nearest-lane spacing minus eight theme pixels at peak zoom, preserving full text height and the existing direction colors. Verify Normal/Lower, centered 4:3, P2, reverse with Mini and Classic using the existing Linux binary. Promote only the two shared Lua files, updated guide, final native capture and release metadata; the upload-menu preview remains separate. No executable build.
+
+## Timing labels beneath the score
+
+Completed the follow-up to the gameplay preview. Raise both standard-scroll receptor presets and align their timing numbers below the score bar. Check the pulse clearance against the score artwork and adjacent lanes, including at 640×480.
