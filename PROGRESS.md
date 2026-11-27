@@ -840,4 +840,31 @@ image for two songs. One installed song had no usable art, and one older folder
 was unavailable. The screen reported both cases. The existing public data was
 also rebuilt locally: all 2,487 song rows, 6,146 recorded plays, recent history,
 aggregates and 1,705 referenced image files matched the live revision. The
-dashboard importer checkpoint is cd0f13c. Windows packaging follows.
+dashboard importer checkpoint is `cd0f13c`, and its 48 hosted tests passed.
+[Dashboard tests](https://github.com/chihduo/stepmania-dashboard/actions/runs/46031438572)
+
+### Windows x64 delivery
+
+The official Windows runner built release `d34a598fb899401c7c481d783897dcf134e9ca01`
+with the artwork exporter from `dc03ebb48e`. A one-line correction to the
+Footnotes declaration of `Style` resolved an MSVC link failure. The packaged
+executable passed x64, StepMania 6.0 version, Chiikawa startup and Lua export
+checks. The portable ZIP is 130,884,557 bytes. Its verified SHA-256 is
+`dffe1e535d7a1ee962bbedf25f46621bd9d47c749ffd139807f4dbebaa60b8bc`.
+[Windows build 23.1](https://github.com/chihduo/stepmania/actions/runs/46032487630)
+and [downloadable artifact](https://github.com/chihduo/stepmania/actions/runs/46032487630/artifacts/15215003166).
+
+The same packaged executable ran offline under Wine against a synthetic
+portable profile. The first export illustrated five songs with four unique
+PNGs, including a blue frame decoded from a movie banner. After installing a
+second pack, one new PNG illustrated both a new play and a historical song
+whose folder had been unavailable. The five previously illustrated songs
+reused their thumbnails. The dashboard imported all seven play records.
+Verification used the synthetic profile and a read-only copy of the public
+snapshot.
+
+Comparing the portable releases confirmed that an upgrade from the November 13
+official build needs the runtime files in `Program/`, `Themes/` and
+`Data/Footnotes/`. The November 23 local package already has `Data/Footnotes/`.
+Merge the updated folders into the existing installation, keep `Save/` and
+`Songs/`, then select **Upload Statistics** with the affected packs installed.

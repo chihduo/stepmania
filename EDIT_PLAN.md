@@ -338,3 +338,9 @@ worker. Reuse unchanged thumbnails, upgrade lower-priority artwork, and store
 the pack's image once so the dashboard can fill gaps without replacing a song's
 own published artwork. Verify both the older export format and the new optional
 pack records.
+
+Completed in engine commit `dc03ebb48e` and dashboard commit `cd0f13c`.
+Windows x64 build 23.1 includes the MSVC link correction in `d34a598fb8`.
+A second export from the packaged executable verified that installing a pack
+fills artwork for its new play and an earlier song without replaying it.
+[Windows build 23.1](https://github.com/chihduo/stepmania/actions/runs/46032487630)
