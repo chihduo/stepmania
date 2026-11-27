@@ -196,6 +196,21 @@ void SongManager::SanityCheckGroupDir( RString sDir ) const
 	}
 }
 
+// StepMania accepts a picture in the pack folder or a sibling named after it.
+RString SongManager::FindGroupBanner(const RString& groupDir)
+{
+	for(const char* pattern : {"/*.", "."})
+	{
+		for(const char* extension : {"png", "jpg", "jpeg", "gif", "bmp"})
+		{
+			vector<RString> files;
+			GetDirListing(groupDir+pattern+extension,files,false,true);
+			if(!files.empty()) return files.front();
+		}
+	}
+	return "";
+}
+
 void SongManager::AddGroup( RString sDir, RString sGroupDirName )
 {
 	unsigned j;
@@ -206,28 +221,7 @@ void SongManager::AddGroup( RString sDir, RString sGroupDirName )
 	if( j != m_sSongGroupNames.size() )
 		return; // the group is already added
 
-	// Look for a group banner in this group folder
-	vector<RString> arrayGroupBanners;
-	GetDirListing( sDir+sGroupDirName+"/*.png", arrayGroupBanners );
-	GetDirListing( sDir+sGroupDirName+"/*.jpg", arrayGroupBanners );
-	GetDirListing( sDir+sGroupDirName+"/*.jpeg", arrayGroupBanners );
-	GetDirListing( sDir+sGroupDirName+"/*.gif", arrayGroupBanners );
-	GetDirListing( sDir+sGroupDirName+"/*.bmp", arrayGroupBanners );
-
-	RString sBannerPath;
-	if( !arrayGroupBanners.empty() )
-		sBannerPath = sDir+sGroupDirName+"/"+arrayGroupBanners[0] ;
-	else
-	{
-		// Look for a group banner in the parent folder
-		GetDirListing( sDir+sGroupDirName+".png", arrayGroupBanners );
-		GetDirListing( sDir+sGroupDirName+".jpg", arrayGroupBanners );
-		GetDirListing( sDir+sGroupDirName+".jpeg", arrayGroupBanners );
-		GetDirListing( sDir+sGroupDirName+".gif", arrayGroupBanners );
-		GetDirListing( sDir+sGroupDirName+".bmp", arrayGroupBanners );
-		if( !arrayGroupBanners.empty() )
-			sBannerPath = sDir+arrayGroupBanners[0];
-	}
+	const RString sBannerPath=FindGroupBanner(sDir+sGroupDirName);
 
 	/* Other group graphics are a bit trickier, and usually don't exist.
 	 * A themer has a few options, namely checking the aspect ratio and

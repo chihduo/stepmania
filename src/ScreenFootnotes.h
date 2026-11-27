@@ -8,7 +8,7 @@
 #include "RageSound.h"
 
 class Steps;
-struct Style;
+class Style;
 class FootnotesNoteField;
 
 class FootnotesPlaybackClock

@@ -57,11 +57,14 @@ public:
 	~MovieDecoder_FFMpeg();
 
 	RString Open( RString sFile );
+	RString Open( RString sFile, avcodec::AVInputFormat* format );
 	void Close();
 	void Rewind();
 
 	void GetFrame( RageSurface *pOut );
 	int DecodeFrame( float fTargetTime );
+	float ThumbnailTime() const;
+	RageSurface* ScaleFrame(int maxSize);
 
 	int GetWidth() const { return m_pStreamCodec->width; }
 	int GetHeight() const { return m_pStreamCodec->height; }

@@ -1,5 +1,6 @@
 #include "global.h"
 #include "DashboardSync.h"
+#include "ActorUtil.h"
 #include "CryptManager.h"
 #include "DateTime.h"
 #include "GameManager.h"
@@ -9,6 +10,7 @@
 #include "ProfileManager.h"
 #include "RageFile.h"
 #include "RageFileManager.h"
+#include "RageFileDriverMemory.h"
 #include "RageSurface.h"
 #include "RageSurface_Load.h"
 #include "RageSurface_Save_PNG.h"
@@ -195,6 +197,13 @@ static XNode* Clean(const XNode& source)
 }
 RString Sanitize(const XNode& source)
 { std::unique_ptr<XNode> safe(Clean(source)); return XmlFileUtil::GetXML(safe.get()); }
+static RString PackDirectory(const RString& dir)
+{
+	const size_t root=dir.find('/');
+	if(root==RString::npos) return "";
+	const size_t pack=dir.find('/',root+1);
+	return pack==RString::npos ? RString() : dir.substr(0,pack+1);
+}
 Snapshot Capture()
 {
 	Snapshot out; out.settings=GetSettings(); ValidateSettings(out.settings);
@@ -214,15 +223,32 @@ Snapshot Capture()
 		FOREACH_CONST_Child(songScores, songNode)
 		{ SongID id; id.LoadFromNode(songNode); played.insert(id); }
 	}
-	out.songs=Json::Value(Json::arrayValue);
+	std::map<RString,RString> packPaths;
 	for(const auto& id: played)
 	{
 		// Profile IDs omit the leading slash used by the loaded-song index.
 		// Use the same resolution as the rest of the profile system.
-		Song* song=id.ToSong(); if(!song) continue;
 		const RString dir=id.ToString();
-		Json::Value m; m["dir"]=ExportText(dir); m["title"]=ExportText(song->GetDisplayMainTitle()); m["artist"]=ExportText(song->GetDisplayArtist());
-		m["source_banner"]=song->GetBannerPath(); // Local only; removed before export.
+		Song* song=id.ToSong();
+		if(!song)
+		{
+			// Theme calibration entries are not songs and need no artwork.
+			if(dir.Left(7)!="Themes/" && dir.Left(8)!="/Themes/") out.unavailableSongs.push_back(dir);
+			continue;
+		}
+		SongExport item;
+		item.banner=song->GetBannerPath();
+		item.jacket=song->GetJacketPath();
+		item.background=song->GetBackgroundPath();
+		const RString pack=PackDirectory(dir);
+		if(!pack.empty())
+		{
+			auto entry=packPaths.emplace(pack,RString());
+			if(entry.second) entry.first->second=SongManager::FindGroupBanner("/"+pack.substr(0,pack.size()-1));
+			item.packBanner=entry.first->second;
+		}
+		Json::Value& m=item.metadata;
+		m["dir"]=ExportText(dir); m["title"]=ExportText(song->GetDisplayMainTitle()); m["artist"]=ExportText(song->GetDisplayArtist());
 		m["charts"]=Json::Value(Json::arrayValue);
 		for(Steps* steps: song->GetAllSteps())
 		{
@@ -235,7 +261,7 @@ Snapshot Capture()
 			for(int i=0;i<5;++i) c["radar"][normalized[i]]=std::max(0.f,steps->GetRadarValues(PLAYER_1)[RadarCategory(i)]);
 			m["charts"].append(c);
 		}
-		out.songs.append(m);
+		out.songs.push_back(std::move(item));
 	}
 	GetDirListing("/Save/Upload/*.xml",out.logs,false,true);
 	return out;
@@ -245,8 +271,155 @@ static void AddFile(Snapshot& snapshot,const RString& remote,const RString& text
 	RString local=ROOT+"outbox/"+remote;
 	Write(local,text); snapshot.files[remote]=local;
 }
+RString ArtworkSummary::Text() const
+{
+	if(!complete) return "";
+	RString text=ssprintf("Artwork: %u ready, %u missing. %u use fallback art, %u reused.",ready,missing,fallback,retained);
+	if(unavailable) text+=ssprintf("\nSong folders unavailable: %u.",unavailable);
+	if(uploadCompared) text+=ssprintf("\nNew image files uploaded: %u.",uploaded);
+	return text;
+}
+Json::Value ArtworkSummary::Counts() const
+{
+	Json::Value counts;
+	counts["ready"]=ready; counts["fallback"]=fallback; counts["retained"]=retained;
+	counts["missing"]=missing; counts["unavailable_songs"]=unavailable;
+	return counts;
+}
+static RString BannerEnvelope(const RString& banner)
+{
+	static const std::regex format("banners/[0-9a-f]{64}\\.png");
+	if(!std::regex_match(banner,format)) return "";
+	return banner.substr(0,banner.size()-4)+".json";
+}
+static RString PreviousBanner(const RString& metaPath)
+{
+	const RString local=ROOT+"outbox/"+metaPath;
+	if(!FILEMAN->IsAFile(local)) return "";
+	const RString banner=Parse(Read(local)).get("banner","").asString();
+	const RString envelope=BannerEnvelope(banner);
+	if(envelope.empty() || !FILEMAN->IsAFile(ROOT+"outbox/"+envelope)) return "";
+	return banner;
+}
+struct ArtworkCandidate
+{
+	const char* kind;
+	const char* cacheGroup;
+	RString path;
+};
+
+static RString MakeThumbnail(Snapshot& s,const ArtworkCandidate& candidate,const RString& cached,
+	RString& method,RString& error)
+{
+	const RString& path=candidate.path;
+	const FileType type=ActorUtil::GetFileType(path);
+	const bool installed=FILEMAN->IsAFile(path);
+	RageSurface* image=nullptr;
+	if(installed && type==FT_Bitmap)
+	{
+		method="image";
+		image=RageSurfaceUtils::LoadFile(path,error);
+	}
+	if(!image && FILEMAN->IsAFile(cached))
+	{
+		method="cache";
+		image=RageSurfaceUtils::LoadSurface(cached);
+	}
+#ifdef HAVE_FFMPEG
+	if(!image && installed && type==FT_Movie && RString(candidate.kind)=="banner")
+	{
+		method="movie_frame";
+		image=RageSurfaceUtils::LoadMovieThumbnail(path,160,error);
+	}
+#endif
+	if(!image)
+	{
+		if(error.empty()) error="No readable still or banner frame.";
+		return "";
+	}
+	const double scale=std::min(1.0,160.0/std::max(image->w,image->h));
+	RageSurfaceUtils::Zoom(image,std::max(1,int(image->w*scale)),std::max(1,int(image->h*scale)));
+	std::unique_ptr<RageSurface> thumbnail(image);
+	RageFileObjMem output;
+	if(!RageSurfaceUtils::SavePNG(thumbnail.get(),output,error) || output.Flush()!=0) return "";
+	const RString& png=output.GetString();
+	const RString hash=Hash(png), envelopePath="banners/"+hash+".json";
+	Json::Value envelope; envelope["png_base64"]=Base64(png);
+	AddFile(s,envelopePath,Json(envelope));
+	return "banners/"+hash+".png";
+}
+
+// The index is a local optimization. The outbox retains the published reference
+// even after a cache reset or an interrupted export.
+static Json::Value ReadArtworkIndex(const RString& path)
+{
+	RageFile file;
+	RString body;
+	Json::Value index;
+	Json::Reader reader;
+	if(file.Open(path,RageFile::READ))
+	{
+		const int size=file.GetFileSize();
+		if(size>0 && size<=32*1024*1024 && file.Read(body,size)==size &&
+			reader.parse(body,index) && index.isObject()) return index;
+	}
+	return Json::Value(Json::objectValue);
+}
+
+static RString SelectArtwork(Snapshot& s,const RString& metadataPath,Json::Value& index,
+	std::initializer_list<ArtworkCandidate> candidates,Json::Value& detail)
+{
+	const RString previous=PreviousBanner(metadataPath);
+	const Json::Value known=index[metadataPath];
+	const bool indexed=!previous.empty() && known.isObject() && known["banner"].isString() &&
+		known["kind"].isString() && known["banner"].asString()==previous;
+	// Older hand-recovered thumbnails have no known source. A new dedicated
+	// banner can replace one, but a missing file should not lower its quality.
+	const RString previousKind=indexed ? known.get("kind","banner").asString() : "banner";
+	detail["attempts"]=Json::Value(Json::arrayValue);
+	for(const auto& candidate:candidates)
+	{
+		if(!candidate.path.empty())
+		{
+			const RString cached=SongCacheIndex::GetCacheFilePath(candidate.cacheGroup,candidate.path);
+			Json::Value stamp;
+			stamp["source"]=ExportText(candidate.path);
+			stamp["file_hash"]=FILEMAN->GetFileHash(candidate.path);
+			stamp["cache_hash"]=FILEMAN->GetFileHash(cached);
+			if(indexed && previousKind==candidate.kind && known["stamp"]==stamp)
+			{
+				detail["result"]=previousKind; detail["method"]=known["method"]; detail["reuse"]="unchanged";
+				return previous;
+			}
+			RString error,method;
+			const RString banner=MakeThumbnail(s,candidate,cached,method,error);
+			if(!banner.empty())
+			{
+				Json::Value entry;
+				entry["stamp"]=stamp; entry["banner"]=banner; entry["kind"]=candidate.kind; entry["method"]=method;
+				index[metadataPath]=entry;
+				detail["result"]=candidate.kind; detail["method"]=method;
+				return banner;
+			}
+			Json::Value attempt; attempt["kind"]=candidate.kind; attempt["source"]=stamp["source"];
+			attempt["reason"]=ExportText(error); detail["attempts"].append(attempt);
+		}
+		if(!previous.empty() && (previousKind==candidate.kind || !indexed))
+		{
+			detail["result"]=indexed ? previousKind : RString("retained");
+			detail["reuse"]="retained";
+			return previous;
+		}
+	}
+	detail["result"]="missing";
+	return "";
+}
+
 void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel)
 {
+	s.files.clear();
+	s.artwork=ArtworkSummary();
+	s.artwork.unavailable=unsigned(s.unavailableSongs.size());
 	const RString prefix="profiles/"+s.guid+"/";
 	AddFile(s,prefix+"Stats.xml",s.stats);
 	// Previously exported events remain in the outbox even if Upload logs were archived.
@@ -271,57 +444,75 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 			AddFile(s,prefix+"events/"+Hash(guid)+".xml",XmlFileUtil::GetXML(&event));
 		}
 	}
-	for(unsigned i=0;i<s.songs.size();++i)
+	Json::Value report; report["profile_guid"]=s.guid;
+	report["songs"]=Json::Value(Json::arrayValue);
+	const RString indexPath=ROOT+"artwork-index/"+s.guid+".json";
+	Json::Value index=ReadArtworkIndex(indexPath);
+	std::map<RString,RString> packBanners;
+	for(size_t i=0;i<s.songs.size();++i)
 	{
-		CheckCancel(cancel); progress(ssprintf("Preparing song banners: %u / %u",i+1,s.songs.size()));
-		Json::Value m=s.songs[i]; RString source=m["source_banner"].asString(); m.removeMember("source_banner");
-		m["banner"]="";
-		const RString metaPath=prefix+"songs/"+Hash(m["dir"].asString())+".json";
-		// Keep a previously exported banner if the source is no longer available.
-		if(FILEMAN->IsAFile(ROOT+"outbox/"+metaPath)) m["banner"]=Parse(Read(ROOT+"outbox/"+metaPath)).get("banner","");
-		if(!source.empty())
+		CheckCancel(cancel);
+		progress(ssprintf("Preparing song artwork: %u / %u",unsigned(i+1),unsigned(s.songs.size())));
+		const auto& song=s.songs[i];
+		Json::Value metadata=song.metadata, detail;
+		const RString dir=metadata["dir"].asString(), pack=PackDirectory(dir);
+		const RString metaPath=prefix+"songs/"+Hash(dir)+".json";
+		detail["dir"]=dir; detail["title"]=metadata["title"];
+
+		if(!pack.empty() && !packBanners.count(pack))
 		{
-			RString err; RageSurface* surface=nullptr;
-			RString cached=SongCacheIndex::GetCacheFilePath("Banner",source);
-			if(FILEMAN->IsAFile(cached)) surface=RageSurfaceUtils::LoadSurface(cached);
-			if(!surface && FILEMAN->IsAFile(source))
+			const RString packPath=prefix+"packs/"+Hash(pack)+".json";
+			Json::Value packDetail;
+			RString banner=SelectArtwork(s,packPath,index,{{"pack_banner","Banner",song.packBanner}},packDetail);
+			packBanners[pack]=banner;
+			if(!banner.empty())
 			{
-				RString ext=GetExtension(source); ext.MakeLower();
-				if(ext=="png" || ext=="jpg" || ext=="jpeg" || ext=="bmp" || ext=="gif")
-					surface=RageSurfaceUtils::LoadFile(source,err);
+				Json::Value record; record["dir"]=pack; record["banner"]=banner;
+				AddFile(s,packPath,Json(record));
 			}
-			if(surface)
-			{
-				float scale=std::min(1.f,160.f/std::max(surface->w,surface->h));
-				RageSurfaceUtils::Zoom(surface,std::max(1,int(surface->w*scale)),std::max(1,int(surface->h*scale)));
-				const RString temp=ROOT+"banner.png";
-				RageFile f; bool ok=f.Open(temp,RageFile::WRITE) && RageSurfaceUtils::SavePNG(surface,f,err); f.Close(); delete surface;
-				if(ok)
-				{
-					RString png=Read(temp,256*1024), hash=Hash(png);
-					Json::Value envelope; envelope["png_base64"]=Base64(png);
-					AddFile(s,"banners/"+hash+".json",Json(envelope));
-					m["banner"]="banners/"+hash+".png";
-				}
-			}
+			if(!song.packBanner.empty() || !banner.empty()) report["packs"][pack]=packDetail;
 		}
-		AddFile(s,metaPath,Json(m));
+		RString banner=SelectArtwork(s,metaPath,index,{{"banner","Banner",song.banner},
+			{"jacket","Jacket",song.jacket},{"background","Background",song.background}},detail);
+		metadata["banner"]=banner;
+		AddFile(s,metaPath,Json(metadata));
+		if(banner.empty() && packBanners.count(pack) && !packBanners.at(pack).empty())
+		{
+			banner=packBanners.at(pack);
+			detail["result"]="pack_banner";
+			if(report["packs"][pack].isMember("reuse")) detail["reuse"]=report["packs"][pack]["reuse"];
+		}
+		detail["banner"]=banner;
+		if(banner.empty()) ++s.artwork.missing;
+		else
+		{
+			++s.artwork.ready;
+			if(detail.isMember("reuse")) ++s.artwork.retained;
+			const auto kind=detail["result"].asString();
+			if(kind=="jacket" || kind=="background" || kind=="pack_banner") ++s.artwork.fallback;
+		}
+		report["songs"].append(detail);
 	}
-	// Retain metadata and image copies for historical songs removed from Songs/.
-	for(const RString& dir: {prefix+"songs/"})
+	for(const auto& dir:s.unavailableSongs)
+	{
+		CheckCancel(cancel);
+		Json::Value detail; detail["dir"]=ExportText(dir); detail["result"]="song_unavailable";
+		report["songs"].append(detail);
+	}
+	// Retain historical song and pack references plus their local envelopes.
+	for(const RString& dir:{prefix+"songs/",prefix+"packs/"})
 	{
 		vector<RString> files; GetDirListing(ROOT+"outbox/"+dir+"*.json",files,false,true);
 		for(const auto& path:files)
 		{
+			CheckCancel(cancel);
 			s.files[dir+Basename(path)]=path;
-			RString banner=Parse(Read(path)).get("banner","").asString();
-			if(std::regex_match(banner,std::regex("banners/[0-9a-f]{64}\\.png")))
-			{
-				RString envelope=banner.substr(0,banner.size()-4)+".json";
-				if(FILEMAN->IsAFile(ROOT+"outbox/"+envelope)) s.files[envelope]=ROOT+"outbox/"+envelope;
-			}
+			RString envelope=BannerEnvelope(Parse(Read(path)).get("banner","").asString());
+			if(!envelope.empty() && FILEMAN->IsAFile(ROOT+"outbox/"+envelope))
+				s.files[envelope]=ROOT+"outbox/"+envelope;
 		}
 	}
+	Write(indexPath,Json(index));
 	Json::Value manifest; manifest["version"]=1; manifest["profile_guid"]=s.guid;
 	manifest["profile_kind"]=s.machine?"machine":"local";
 	unsigned events=0; for(const auto& f:s.files) if(f.first.find(prefix+"events/")==0) ++events;
@@ -329,7 +520,10 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 	AddFile(s,prefix+"manifest.json",Json(manifest));
 	Json::Value pending; pending["repository"]=s.settings.repository; pending["branch"]=s.settings.branch;
 	pending["profile_guid"]=s.guid; pending["events"]=events; pending["skipped_other_profiles"]=skipped;
+	pending["artwork"]=s.artwork.Counts(); report["counts"]=s.artwork.Counts();
+	Write(ROOT+"artwork-report.json",Json(report));
 	Write(ROOT+"pending.json",Json(pending));
+	s.artwork.complete=true;
 }
 static RString HttpError(int code)
 {
@@ -338,9 +532,10 @@ static RString HttpError(int code)
 	if(code==404) return "GitHub repository or branch was not found. Check the repository and token access.";
 	return "GitHub request failed (HTTP "+std::to_string(code)+"). Retry from this screen.";
 }
-RString Publish(const Snapshot& s,const Request& request,const Progress& progress,const std::atomic<bool>& cancel)
+RString Publish(Snapshot& s,const Request& request,const Progress& progress,const std::atomic<bool>& cancel)
 {
 	ValidateSettings(s.settings);
+	s.artwork.uploadCompared=false; s.artwork.uploaded=0;
 	const RString base="/repos/"+s.settings.repository;
 	auto call=[&](const RString& method,const RString& path,const Json::Value& data=Json::Value()) {
 		CheckCancel(cancel); Response r=request(method,base+path,data.isNull()?RString():Json(data));
@@ -386,7 +581,7 @@ RString Publish(const Snapshot& s,const Request& request,const Progress& progres
 			Require(!tree.empty(),"GitHub did not return the uploaded tree.");
 			entries=Json::Value(Json::arrayValue); bytes=0; changed=true;
 		};
-		unsigned count=0;
+		unsigned count=0, images=0;
 		for(const auto& file:s.files)
 		{
 			CheckCancel(cancel); RString content=Read(file.second);
@@ -401,6 +596,7 @@ RString Publish(const Snapshot& s,const Request& request,const Progress& progres
 			}
 			else entry["content"]=content;
 			bytes+=content.size(); entries.append(entry); ++count;
+			if(file.first.find("banners/")==0) ++images;
 			progress(ssprintf("Uploading new or changed files: %u",count));
 			if(entries.size()>=100 || bytes>=400*1024) flush();
 		}
@@ -417,6 +613,7 @@ RString Publish(const Snapshot& s,const Request& request,const Progress& progres
 			if(result.code==409 || result.code==422) continue;
 			Require(result.code>=200 && result.code<300,HttpError(result.code)); head=next;
 		}
+		s.artwork.uploadCompared=true; s.artwork.uploaded=images;
 		Require(!head.empty(),"The export contains no statistics.");
         if(!changed && FILEMAN->IsAFile(ROOT+"last-upload.json"))
         {
@@ -430,6 +627,7 @@ RString Publish(const Snapshot& s,const Request& request,const Progress& progres
         }
 		Json::Value state; state["repository"]=s.settings.repository; state["branch"]=s.settings.branch;
 		state["profile_guid"]=s.guid; state["revision"]=head; state["published"]=false;
+		state["image_files_uploaded"]=s.artwork.uploaded;
 		Write(ROOT+"last-upload.json",Json(state));
 		progress(changed?"Upload accepted. Starting dashboard publication...":"No new files. Checking dashboard publication...");
 		Json::Value dispatch; dispatch["event_type"]="stepmania_upload";
@@ -528,9 +726,13 @@ bool Job::Start()
 void Job::Run(Snapshot s)
 {
 	RageThreadRegister registerThread("Dashboard upload");
+	auto status=[&](const RString& text,StatusKind kind) {
+		const RString summary=s.artwork.Text();
+		SetStatus(text+(summary.empty()?RString():"\n"+summary),kind);
+	};
 	try
 	{
-		Progress progress=[this](const RString& t){ SetStatus(t); };
+		Progress progress=[&](const RString& t){ status(t,StatusKind::Progress); };
 		Export(s,progress,m_Cancel);
 #ifdef _WIN32
 		RString token=ReadCredential(s.settings);
@@ -551,7 +753,7 @@ void Job::Run(Snapshot s)
 		catch(...) { std::fill(token.begin(),token.end(),'\0'); throw; }
 		std::fill(token.begin(),token.end(),'\0');
 		if(revision.empty()) { SetStatus(Status(), StatusKind::Success); m_Busy=false; return; }
-		SetStatus("Upload accepted. GitHub is building the dashboard.\nYou may return to the menu; publication continues online.");
+		status("Upload accepted. GitHub is building the dashboard.\nYou may return to the menu; publication continues online.",StatusKind::Progress);
 		// Public workflow status does not require Actions permission on the token.
 		bool finished=false;
 		for(int poll=0;poll<40;++poll)
@@ -567,21 +769,21 @@ void Job::Run(Snapshot s)
 				if(run["status"].asString()!="completed") break;
 				if(run["conclusion"].asString()=="success")
 				{
-					SetStatus("Dashboard published successfully.", StatusKind::Success);
+					status("Dashboard published successfully.", StatusKind::Success);
 					Json::Value state=Parse(Read(ROOT+"last-upload.json")); state["published"]=true; state["published_at"]=run["updated_at"];
 					Write(ROOT+"last-upload.json",Json(state));
 				}
-				else SetStatus("Dashboard publication needs attention.\nUpload accepted, but publication did not finish. Open Build Log for details, then select Retry.", StatusKind::Warning);
+				else status("Dashboard publication needs attention.\nUpload accepted, but publication did not finish. Open Build Log for details, then select Retry.", StatusKind::Warning);
 				finished=true; break;
 			}
 			if(finished) break;
 		}
-		if(!finished) SetStatus("Publication not yet confirmed.\nUpload accepted. Open Build Log to check progress; GitHub may still be building the dashboard.", StatusKind::Warning);
+		if(!finished) status("Publication not yet confirmed.\nUpload accepted. Open Build Log to check progress; GitHub may still be building the dashboard.", StatusKind::Warning);
 #else
-		SetStatus("Statistics exported locally.\nSaved to Save/Dashboard/outbox. Integrated GitHub upload currently requires Windows.", StatusKind::Warning);
+		status("Statistics exported locally.\nSaved to Save/Dashboard/outbox. Integrated GitHub upload currently requires Windows.", StatusKind::Warning);
 #endif
 	}
-	catch(const std::exception& e) { SetStatus(e.what(), m_Cancel ? StatusKind::Warning : StatusKind::Error); }
+	catch(const std::exception& e) { status(e.what(), m_Cancel ? StatusKind::Warning : StatusKind::Error); }
 	m_Busy=false;
 }
 }

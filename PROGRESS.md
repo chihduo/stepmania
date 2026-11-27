@@ -804,3 +804,67 @@ Promotion checks pass: exact selected-file comparison, 22 release hashes, 45 loc
 ## Timing labels beneath the score
 
 Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-position presets share the same timing row, with 7.7 pixels of clearance below the score at peak pulse and 5.1 pixels at 640×480. All seven native cases pass, including simultaneous three-digit offsets, P2 and reverse with Mini. The portable theme update is `out/lua-updates/StepMania-gameplay-offsets-below-score.zip`.
+
+
+## Artwork for newly installed song packs
+
+The latest successful dashboard upload contains new play records but no new
+song metadata or images. Existing source fixes resolve serialized SongIDs and
+read Cache/Banner correctly; the last successful GitHub Windows build predates
+both. A newer local package also exists, so the player's installed revision
+cannot be inferred from the CI history alone.
+
+The user approved implementing artwork fallbacks and visible upload diagnostics,
+including an updated Windows package. Work is confined to the engine exporter,
+its tests and documentation. Existing theme/dancer work is preserved. Preparing
+regressions and a synthetic export/import check before packaging.
+
+The recheck accounted for all 20 new song IDs since November 22 in the profile,
+with zero corresponding song metadata records. The supplied November 22 cache
+lists MP4 banners for all four newly played DDR Ram songs and a dedicated PNG
+for SKY HIGH. The 15 Anime Toshokan entries postdate that backup.
+
+The exporter now samples declared movie banners using the bundled FFmpeg
+decoder, tries song jackets and backgrounds, and publishes one pack reference
+per virtual pack directory. Unchanged thumbnails are reused. Local source
+rankings allow a better image to replace an earlier fallback and preserve
+previously recovered images. The per-song report, file fingerprints and source
+paths stay local. The dashboard accepts optional pack records and gives an
+existing song image priority over pack art.
+
+The native tests cover a short H.264 video with a differently colored opening,
+cached-only images, corrupt or missing sources, fallback upgrades, deduplication
+and upload retries. A real 4:3 upload screen exported six synthetic plays. The
+dashboard displayed the blue movie frame, jacket, background and one shared pack
+image for two songs. One installed song had no usable art, and one older folder
+was unavailable. The screen reported both cases. The existing public data was
+also rebuilt locally: all 2,487 song rows, 6,146 recorded plays, recent history,
+aggregates and 1,705 referenced image files matched the live revision. The
+dashboard importer checkpoint is `cd0f13c`, and its 48 hosted tests passed.
+[Dashboard tests](https://github.com/chihduo/stepmania-dashboard/actions/runs/46031438572)
+
+### Windows x64 delivery
+
+The official Windows runner built release `d34a598fb899401c7c481d783897dcf134e9ca01`
+with the artwork exporter from `dc03ebb48e`. A one-line correction to the
+Footnotes declaration of `Style` resolved an MSVC link failure. The packaged
+executable passed x64, StepMania 6.0 version, Chiikawa startup and Lua export
+checks. The portable ZIP is 130,884,557 bytes. Its verified SHA-256 is
+`dffe1e535d7a1ee962bbedf25f46621bd9d47c749ffd139807f4dbebaa60b8bc`.
+[Windows build 23.1](https://github.com/chihduo/stepmania/actions/runs/46032487630)
+and [downloadable artifact](https://github.com/chihduo/stepmania/actions/runs/46032487630/artifacts/15215003166).
+
+The same packaged executable ran offline under Wine against a synthetic
+portable profile. The first export illustrated five songs with four unique
+PNGs, including a blue frame decoded from a movie banner. After installing a
+second pack, one new PNG illustrated both a new play and a historical song
+whose folder had been unavailable. The five previously illustrated songs
+reused their thumbnails. The dashboard imported all seven play records.
+Verification used the synthetic profile and a read-only copy of the public
+snapshot.
+
+Comparing the portable releases confirmed that an upgrade from the November 13
+official build needs the runtime files in `Program/`, `Themes/` and
+`Data/Footnotes/`. The November 23 local package already has `Data/Footnotes/`.
+Merge the updated folders into the existing installation, keep `Save/` and
+`Songs/`, then select **Upload Statistics** with the affected packs installed.
