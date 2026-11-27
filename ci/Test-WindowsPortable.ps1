@@ -106,6 +106,42 @@ $runtimeGeneratedPaths = @(
     (Join-Path $portablePath "crashinfo.txt")
 )
 
+# Run the same headless child used by the dashboard, with the bundled DLLs.
+$movieTest = Join-Path ([IO.Path]::GetTempPath()) ("StepMania movie " + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $movieTest | Out-Null
+try {
+    Copy-Item (Join-Path $PSScriptRoot "../src/tests/fixtures/dashboard-banner.mp4") (Join-Path $movieTest "source.mp4")
+    [IO.File]::WriteAllBytes((Join-Path $movieTest "source.avi"), [byte[]]::new(0))
+    foreach ($extension in "mp4", "avi") {
+        $worker = Start-Process -FilePath $executablePath -WorkingDirectory $movieTest `
+            -ArgumentList "--dashboard-movie-thumbnail", $extension -PassThru
+        try {
+            if (-not $worker.WaitForExit(15000)) {
+                $worker.Kill($true)
+                $worker.WaitForExit()
+                throw "Dashboard movie worker timed out on $extension."
+            }
+            $framePath = Join-Path $movieTest "frame"
+            if ($extension -eq "mp4") {
+                if ($worker.ExitCode -ne 0) { throw "Movie thumbnail worker exited with code $($worker.ExitCode)." }
+                $frame = [IO.File]::ReadAllBytes($framePath)
+                if ($frame.Length -ne (8 + 96 * 36 * 4) -or
+                    [BitConverter]::ToUInt32($frame, 0) -ne 96 -or [BitConverter]::ToUInt32($frame, 4) -ne 36 -or
+                    $frame[8] -gt 40 -or $frame[9] -gt 40 -or $frame[10] -lt 200) {
+                    throw "The dashboard worker did not return the expected blue movie frame."
+                }
+            }
+            elseif ($worker.ExitCode -ne 2 -or (Get-Item -LiteralPath $framePath).Length -eq 0) {
+                throw "The dashboard worker did not report the empty AVI as unreadable."
+            }
+            Remove-Item -LiteralPath $framePath
+        }
+        finally { $worker.Dispose() }
+    }
+    Write-Host "Dashboard movie thumbnail and unreadable AVI checks passed."
+}
+finally { Remove-Item -LiteralPath $movieTest -Recurse -Force }
+
 foreach ($generatedPath in $runtimeGeneratedPaths) {
     if (Test-Path -LiteralPath $generatedPath) {
         throw "The freshly staged portable tree is not clean: $generatedPath already exists."

@@ -316,6 +316,10 @@ Completed the preview adjustment from `367b0bfe32`. Raise both top receptor pres
 
 ## Artwork for newly installed song packs
 
+Isolate Windows movie thumbnails from the game. Check a working animated banner,
+a decoder exit and a timeout through the portable uploader. Verify fallback art
+and the exported plays for the affected song and the songs that follow it.
+
 Windows build 24.1 corrects PNG loading and records the active artwork file in
 the local log before decoding it. Verification covered the portable executable,
 the earlier banner cache and an offline upgrade from the existing export.
