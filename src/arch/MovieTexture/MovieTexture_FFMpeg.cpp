@@ -285,6 +285,7 @@ int MovieDecoder_FFMpeg::DecodePacket( float fTargetTime )
 		 * to give it a buffer to read from since it tries to read anyway. */
 		m_Packet.data = m_Packet.size ? m_Packet.data : nullptr;
 #if LIBAVCODEC_VERSION_MAJOR < 58
+		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
 		len = avcodec::avcodec_decode_video2(
 				m_pStreamCodec,
 				m_Frame, &iGotFrame,
@@ -490,7 +491,15 @@ RString MovieDecoder_FFMpeg::Open( RString sFile, avcodec::AVInputFormat* format
 
 	// A thumbnail needs only a few frames. Frame threading can buffer the
 	// entire contents of a short loop in the older bundled decoder.
-	if(format) m_pStreamCodec->thread_count=1;
+	if(format)
+	{
+		m_pStreamCodec->thread_count=1;
+#if LIBAVCODEC_VERSION_MAJOR < 58
+		// Thumbnails stop before EOF. The bundled MPEG-4 decoder can fail on
+		// close with buffered B-frames if it retains ownership of the output.
+		m_pStreamCodec->refcounted_frames=1;
+#endif
+	}
 	RString sError = OpenCodec();
 	if( !sError.empty() )
 		return ssprintf( "AVCodec (%s): %s", sFile.c_str(), sError.c_str() );
@@ -546,6 +555,9 @@ void MovieDecoder_FFMpeg::Close()
 {
 	if( m_pStreamCodec && m_pStreamCodec->codec )
 	{
+#if LIBAVCODEC_VERSION_MAJOR < 58
+		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
+#endif
 		avcodec::avcodec_close( m_pStreamCodec );
 	}
 	m_pStream = nullptr;

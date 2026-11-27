@@ -808,6 +808,23 @@ Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-positi
 
 ## Artwork for newly installed song packs
 
+### Windows movie-banner isolation
+
+A Windows upload stopped as the game started reading an Xvid AVI banner. The
+uncached movie decoder used to run in the game process. Each Windows dashboard
+movie now runs in a separate copy of the executable. The worker reads the
+staged movie and returns a bounded RGBA frame. A decoder exit or a 15-second
+timeout records the candidate in the local artwork report and lets the exporter
+try the next source. Back also stops a running worker.
+
+A native Windows test reproduced a heap error in the bundled FFmpeg 2.1 MPEG-4
+decoder when closing after a partial read of a synthetic Xvid clip with B-frames.
+The same test passed with reference-counted output frames. The thumbnail path
+now releases its frame references before reuse and close and gives the scaler
+an FFmpeg-allocated output buffer. The reported 256×80, 12-second AVI produced
+a 160×50 thumbnail matching an independent decode of frame 24. CI uses original
+synthetic H.264 and Xvid clips and an empty AVI.
+
 ### Windows artwork abort investigation
 
 The supplied build 23 log stops during input setup, 2.56 seconds after startup.
