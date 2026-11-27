@@ -825,6 +825,21 @@ an FFmpeg-allocated output buffer. The reported 256×80, 12-second AVI produced
 a 160×50 thumbnail matching an independent decode of frame 24. CI uses original
 synthetic H.264 and Xvid clips and an empty AVI.
 
+Windows build 30.1 passed its native movie and startup tests. In a separate
+offline run under Wine, its packaged executable processed 41 H.264 banners
+before the reported AVI at song 579 of 827. The next song had an unreadable
+AVI and used its jacket. The dashboard importer read all 827 play records.
+Force-stopping or suspending a worker preserved the following songs and plays.
+Back returned to the title menu during a suspended decode, and retry restored
+the movie thumbnail without duplicating a play.
+
+Installing the compact update over a copy of build 24 preserved the existing
+synthetic profile, play logs and export. The update contains the two official
+files in `Program/`. The full portable ZIP has SHA-256
+`18e29d5178db637522345e5d39e8651ae55852ccecbcd0ca65dc0210f78b4ba5`.
+[Windows build 30.1](https://github.com/chihduo/stepmania/actions/runs/46050591258)
+and [portable artifact](https://github.com/chihduo/stepmania/actions/runs/46050591258/artifacts/15224437168).
+
 ### Windows artwork abort investigation
 
 The supplied build 23 log stops during input setup, 2.56 seconds after startup.

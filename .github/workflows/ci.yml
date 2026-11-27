@@ -26,16 +26,6 @@ jobs:
         shell: pwsh
         run: ./ci/Invoke-WindowsPortablePipeline.ps1
 
-      - name: Retain the executable for a failed Windows smoke test
-        if: failure() && hashFiles('out/StepMania/Program/StepMania.exe') != ''
-        uses: actions/upload-artifact@v6
-        with:
-          name: Windows-smoke-diagnostics-${{ github.run_number }}.${{ github.run_attempt }}
-          path: |
-            out/StepMania/Program/StepMania.exe
-            out/StepMania/Program/StepMania.vdi
-          retention-days: 3
-
       - name: Upload portable build
         uses: actions/upload-artifact@v6
         with:
