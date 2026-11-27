@@ -85,6 +85,11 @@ banner, the bundled movie decoder can extract a frame from the declared banner
 movie. It samples around one second into the clip, or near the middle of a
 short loop. Only the small PNG is uploaded.
 
+On Windows, each uncached movie banner gets its own decoder process. If the
+decoder exits unexpectedly or takes more than 15 seconds, the upload continues
+with other artwork and keeps the song's play statistics. `Logs/log.txt` and
+`Save/Dashboard/artwork-report.json` identify the skipped banner and the reason.
+
 If the banner is unavailable, StepMania tries the jacket and then a still
 background. The dashboard uses the pack's shared image for songs that still
 have no artwork. A song-specific image already on the dashboard takes priority

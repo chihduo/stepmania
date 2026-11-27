@@ -1,7 +1,14 @@
 #include "global.h"
 #include "StepMania.h"
+#if defined(_WIN32) && defined(HAVE_FFMPEG)
+#include "archutils/Win32/DashboardMovie.h"
+#endif
 
 int main(int argc, char* argv[]) {
+#if defined(_WIN32) && defined(HAVE_FFMPEG)
+	if (argc >= 2 && strcmp(argv[1], DashboardMovie::WorkerOption) == 0)
+		return argc == 3 ? DashboardMovie::RunWorker(argv[2]) : 1;
+#endif
 	return sm_main(argc, argv);
 }
 

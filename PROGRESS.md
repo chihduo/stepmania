@@ -808,6 +808,38 @@ Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-positi
 
 ## Artwork for newly installed song packs
 
+### Windows movie-banner isolation
+
+A Windows upload stopped as the game started reading an Xvid AVI banner. The
+uncached movie decoder used to run in the game process. Each Windows dashboard
+movie now runs in a separate copy of the executable. The worker reads the
+staged movie and returns a bounded RGBA frame. A decoder exit or a 15-second
+timeout records the candidate in the local artwork report and lets the exporter
+try the next source. Back also stops a running worker.
+
+A native Windows test reproduced a heap error in the bundled FFmpeg 2.1 MPEG-4
+decoder when closing after a partial read of a synthetic Xvid clip with B-frames.
+The same test passed with reference-counted output frames. The thumbnail path
+now releases its frame references before reuse and close and gives the scaler
+an FFmpeg-allocated output buffer. The reported 256×80, 12-second AVI produced
+a 160×50 thumbnail matching an independent decode of frame 24. CI uses original
+synthetic H.264 and Xvid clips and an empty AVI.
+
+Windows build 30.1 passed its native movie and startup tests. In a separate
+offline run under Wine, its packaged executable processed 41 H.264 banners
+before the reported AVI at song 579 of 827. The next song had an unreadable
+AVI and used its jacket. The dashboard importer read all 827 play records.
+Force-stopping or suspending a worker preserved the following songs and plays.
+Back returned to the title menu during a suspended decode, and retry restored
+the movie thumbnail without duplicating a play.
+
+Installing the compact update over a copy of build 24 preserved the existing
+synthetic profile, play logs and export. The update contains the two official
+files in `Program/`. The full portable ZIP has SHA-256
+`18e29d5178db637522345e5d39e8651ae55852ccecbcd0ca65dc0210f78b4ba5`.
+[Windows build 30.1](https://github.com/chihduo/stepmania/actions/runs/46050591258)
+and [portable artifact](https://github.com/chihduo/stepmania/actions/runs/46050591258/artifacts/15224437168).
+
 ### Windows artwork abort investigation
 
 The supplied build 23 log stops during input setup, 2.56 seconds after startup.

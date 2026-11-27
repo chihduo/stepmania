@@ -316,6 +316,11 @@ Completed the preview adjustment from `367b0bfe32`. Raise both top receptor pres
 
 ## Artwork for newly installed song packs
 
+Windows build 30.1 isolates uncached movie banners and fixes partial Xvid
+decoding. The packaged game exported all 827 plays in an offline library with
+the reported AVI at song 579. Decoder failure, timeout, Back, retry and a
+two-file upgrade from build 24 passed. [Windows build 30.1](https://github.com/chihduo/stepmania/actions/runs/46050591258)
+
 Windows build 24.1 corrects PNG loading and records the active artwork file in
 the local log before decoding it. Verification covered the portable executable,
 the earlier banner cache and an offline upgrade from the existing export.
