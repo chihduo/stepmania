@@ -210,3 +210,7 @@ Completed selective release: main `8a3eb2fbff` contains the verified runtime wra
 ## Upload menu selection without a marker
 
 Completed the requested preview: remove the engine's `>` prefix and match the title menu's default shadow, retaining its font, focus sizes and colors. The development [preview and recipe](dashboard-menu/README.md) include 16:9 and 4:3 captures using the existing executable. All five selection states match the title text geometry and colors; the focused theme check passes. No executable was created. Keep this revision on the feature branch for preview review; promote the two runtime paths and refresh release metadata when adopting it on main.
+
+## Lower receptors and larger timing numbers
+
+Completed: lower normal-scroll receptors another 12 theme pixels in both Note Positions settings and enlarge timing labels from 1.0 to 1.2, with a 1.32 pulse peak. Limit long strings to the nearest-lane spacing minus eight theme pixels at peak zoom, preserving full text height and the existing direction colors. Verify Normal/Lower, centered 4:3, P2, reverse with Mini and Classic using the existing Linux binary. Promote only the two shared Lua files, updated guide, final native capture and release metadata; the upload-menu preview remains separate. No executable build.
