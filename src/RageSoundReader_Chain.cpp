@@ -63,16 +63,8 @@ int RageSoundReader_Chain::LoadSound( RString sPath )
 {
 	sPath.MakeLower();
 
-	map<RString, RageSoundReader *>::const_iterator it = m_apNamedSounds.find( sPath );
-	if( it != m_apNamedSounds.end() )
-	{
-		const RageSoundReader *pReader = it->second;
-
-		for( int i = 0; i < (int) m_apLoadedSounds.size(); ++i )
-			if( m_apLoadedSounds[i] == pReader )
-				return i;
-		FAIL_M( sPath );
-	}
+	auto found = m_NamedSoundIndices.find(sPath);
+	if(found != m_NamedSoundIndices.end()) return found->second;
 
 	RString sError;
 	bool bPrebuffer;
@@ -84,10 +76,9 @@ int RageSoundReader_Chain::LoadSound( RString sPath )
 		return -1;
 	}
 
-	m_apNamedSounds[sPath] = pReader;
-	
-	m_apLoadedSounds.push_back( m_apNamedSounds[sPath] );
-	return m_apLoadedSounds.size()-1;
+	const int index = LoadSound(pReader);
+	m_NamedSoundIndices[sPath] = index;
+	return index;
 }
 
 int RageSoundReader_Chain::LoadSound( RageSoundReader *pSound )
@@ -105,6 +96,7 @@ int RageSoundReader_Chain::GetSampleRateInternal() const
 	int iRate = -1;
 	for (RageSoundReader const *it : m_apLoadedSounds)
 	{
+		if(!it) continue;
 		if( iRate == -1 )
 			iRate = it->GetSampleRate();
 		else if( iRate != it->GetSampleRate() )
@@ -123,7 +115,7 @@ void RageSoundReader_Chain::Finish()
 
 	if( m_iChannels > 2 )
 	{
-		for (RageSoundReader *it : m_apLoadedSounds)
+		for (RageSoundReader *&it : m_apLoadedSounds)
 		{
 			if( it->GetNumChannels() != m_iChannels )
 			{
@@ -158,8 +150,9 @@ void RageSoundReader_Chain::Finish()
 	m_iActualSampleRate = GetSampleRateInternal();
 	if( m_iActualSampleRate == -1 )
 	{
-		for (RageSoundReader *it : m_apLoadedSounds)
+		for (RageSoundReader *&it : m_apLoadedSounds)
 		{
+			if(!it) continue;
 			RageSoundReader_Resample_Good *pResample = new RageSoundReader_Resample_Good( it, m_iPreferredSampleRate );
 			it = pResample;
 		}
@@ -168,9 +161,9 @@ void RageSoundReader_Chain::Finish()
 	}
 
 	/* Attempt to preload all sounds. */
-	for (RageSoundReader *it : m_apLoadedSounds)
+	for (RageSoundReader *&it : m_apLoadedSounds)
 	{
-		RageSoundReader_Preload::PreloadSound( it );
+		if(it) RageSoundReader_Preload::PreloadSound( it );
 	}
 
 	/* Sort the sounds by start time. */

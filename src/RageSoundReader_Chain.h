@@ -49,7 +49,7 @@ private:
 	int m_iActualSampleRate;
 	unsigned m_iChannels;
 
-	map<RString, RageSoundReader *> m_apNamedSounds;
+	map<RString, int> m_NamedSoundIndices;
 	vector<RageSoundReader *> m_apLoadedSounds;
 
 	struct Sound

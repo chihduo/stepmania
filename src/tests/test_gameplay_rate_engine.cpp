@@ -53,6 +53,19 @@ int main(int argc, char **argv)
 	INPUTMAPPER = mapper;
 	mapper->Clear();
 
+	const DeviceInput keyD(DEVICE_KEYBOARD, KEY_Cd);
+	const GameInput menuRight(GameController_2, GAME_BUTTON_MENURIGHT);
+	GameInput mapped = menuRight;
+	assert(!mapper->IsMapped(keyD));
+	assert(!mapper->DeviceToGame(keyD, mapped));
+	assert(!mapped.IsValid());
+	assert(!mapper->IsMapped(keyD));
+	mapper->SetInputMap(keyD, menuRight, 0);
+	assert(mapper->IsMapped(keyD));
+	assert(mapper->DeviceToGame(keyD, mapped) && mapped == menuRight);
+	mapper->ClearFromInputMap(keyD);
+	assert(!mapper->IsMapped(keyD));
+
 	SongOptions options;
 	options.Init();
 	options.m_fMusicRate = 1.25f;

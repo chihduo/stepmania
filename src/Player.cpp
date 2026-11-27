@@ -425,72 +425,7 @@ void Player::Init(
 		break;
 	}
 
-	// calculate M-mod speed here, so we can adjust properly on a per-song basis.
-	// XXX: can we find a better location for this?
-	// Always calculate the reading bpm, to allow switching to an mmod mid-song.
-	{
-		DisplayBpms bpms;
-
-		if( GAMESTATE->IsCourseMode() )
-		{
-			ASSERT( GAMESTATE->m_pCurTrail[pn] != nullptr );
-			GAMESTATE->m_pCurTrail[pn]->GetDisplayBpms( bpms );
-		}
-		else
-		{
-			ASSERT( GAMESTATE->m_pCurSong != nullptr );
-			GAMESTATE->m_pCurSong->GetDisplayBpms( bpms );
-		}
-
-		float fMaxBPM = 0;
-
-		/* TODO: Find a way to not go above a certain BPM range 
-		 * for getting the max BPM. Otherwise, you get songs
-		 * like Tsuhsuixamush, M550, 0.18x speed. Even slow
-		 * speed readers would not generally find this fun.
-		 * -Wolfman2000
-		 */
-		
-		// all BPMs are listed and available, so try them first.
-		// get the maximum listed value for the song or course.
-		// if the BPMs are < 0, reset and get the actual values.
-		if( !bpms.IsSecret() )
-		{
-			fMaxBPM = (M_MOD_HIGH_CAP > 0 ? 
-				   bpms.GetMaxWithin(M_MOD_HIGH_CAP) : 
-				   bpms.GetMax());
-			fMaxBPM = max( 0, fMaxBPM );
-		}
-
-		// we can't rely on the displayed BPMs, so manually calculate.
-		if( fMaxBPM == 0 )
-		{
-			float fThrowAway = 0;
-
-			if( GAMESTATE->IsCourseMode() )
-			{
-				for (TrailEntry const &e : GAMESTATE->m_pCurTrail[pn]->m_vEntries)
-				{
-					float fMaxForEntry;
-					if (M_MOD_HIGH_CAP > 0)
-						e.pSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxForEntry, M_MOD_HIGH_CAP );
-					else 
-						e.pSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxForEntry );
-					fMaxBPM = max( fMaxForEntry, fMaxBPM );
-				}
-			}
-			else
-			{
-				if (M_MOD_HIGH_CAP > 0)
-					GAMESTATE->m_pCurSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxBPM, M_MOD_HIGH_CAP );
-				else
-					GAMESTATE->m_pCurSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxBPM );
-			}
-		}
-
-		ASSERT( fMaxBPM > 0 );
-		m_pPlayerState->m_fReadBPM= fMaxBPM;
-	}
+	m_pPlayerState->m_fReadBPM = GetReadBPM(pn);
 
 	float fBalance = GameSoundManager::GetPlayerBalance( pn );
 	m_soundMine.SetProperty( "Pan", fBalance );
@@ -598,7 +533,72 @@ static bool NeedsHoldJudging( const TapNote &tn )
 	}
 }
 
-static void GenerateCacheDataStructure(PlayerState *pPlayerState, const NoteData &notes) {
+float Player::GetReadBPM(PlayerNumber pn)
+{
+	DisplayBpms bpms;
+
+	if( GAMESTATE->IsCourseMode() )
+	{
+		ASSERT( GAMESTATE->m_pCurTrail[pn] != nullptr );
+		GAMESTATE->m_pCurTrail[pn]->GetDisplayBpms( bpms );
+	}
+	else
+	{
+		ASSERT( GAMESTATE->m_pCurSong != nullptr );
+		GAMESTATE->m_pCurSong->GetDisplayBpms( bpms );
+	}
+
+	float fMaxBPM = 0;
+
+	/* TODO: Find a way to not go above a certain BPM range
+	 * for getting the max BPM. Otherwise, you get songs
+	 * like Tsuhsuixamush, M550, 0.18x speed. Even slow
+	 * speed readers would not generally find this fun.
+	 * -Wolfman2000
+	 */
+
+	// all BPMs are listed and available, so try them first.
+	// get the maximum listed value for the song or course.
+	// if the BPMs are < 0, reset and get the actual values.
+	if( !bpms.IsSecret() )
+	{
+		fMaxBPM = (M_MOD_HIGH_CAP > 0 ?
+			   bpms.GetMaxWithin(M_MOD_HIGH_CAP) :
+			   bpms.GetMax());
+		fMaxBPM = max( 0, fMaxBPM );
+	}
+
+	// we can't rely on the displayed BPMs, so manually calculate.
+	if( fMaxBPM == 0 )
+	{
+		float fThrowAway = 0;
+
+		if( GAMESTATE->IsCourseMode() )
+		{
+			for (TrailEntry const &e : GAMESTATE->m_pCurTrail[pn]->m_vEntries)
+			{
+				float fMaxForEntry;
+				if (M_MOD_HIGH_CAP > 0)
+					e.pSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxForEntry, M_MOD_HIGH_CAP );
+				else
+					e.pSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxForEntry );
+				fMaxBPM = max( fMaxForEntry, fMaxBPM );
+			}
+		}
+		else
+		{
+			if (M_MOD_HIGH_CAP > 0)
+				GAMESTATE->m_pCurSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxBPM, M_MOD_HIGH_CAP );
+			else
+				GAMESTATE->m_pCurSong->m_SongTiming.GetActualBPM( fThrowAway, fMaxBPM );
+		}
+	}
+
+	ASSERT( fMaxBPM > 0 );
+	return fMaxBPM;
+}
+
+void Player::CacheNoteFieldData(PlayerState *pPlayerState, const NoteData &notes) {
 
 	pPlayerState->m_CacheDisplayedBeat.clear();
 
@@ -682,7 +682,7 @@ void Player::Load()
 	const Song* pSong = GAMESTATE->m_pCurSong;
 
 	// Generate some cache data structure.
-	GenerateCacheDataStructure(m_pPlayerState, m_NoteData);
+	CacheNoteFieldData(m_pPlayerState, m_NoteData);
 
 	switch( GAMESTATE->m_PlayMode )
 	{

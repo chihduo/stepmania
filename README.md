@@ -2,11 +2,11 @@
 
 [![Windows x64 build](https://github.com/chihduo/stepmania/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chihduo/stepmania/actions/workflows/ci.yml)
 
-StepMania 6 is a rhythm game for playing and practicing dance charts with a keyboard or dance pad. Press the matching direction as each scrolling arrow reaches the target row. This independent community fork of [StepMania 5.1](https://github.com/stepmania/stepmania) adds live playback-speed controls, single-player recording and replay, and a life-history graph.
+StepMania 6 is a rhythm game for playing and practicing dance charts with a keyboard or dance pad. Press the matching direction as each scrolling arrow reaches the target row. This independent community fork of [StepMania 5.1](https://github.com/stepmania/stepmania) adds live playback-speed controls, single-player recording and replay, a life-history graph, and a 3D dancer that demonstrates the selected chart.
 
 The default **Chiikawa** interface has cream and pastel menus, character illustrations, and an animated title screen.
 
-[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
+[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
 
 ![StepMania 6 title menu with the default Chiikawa interface and dancing trio.](Docs/theme-preview/chiikawa/native/title.png)
 
@@ -56,6 +56,29 @@ thumbnails to your [online dashboard](https://github.com/chihduo/stepmania-dashb
 GitHub Actions calculates the statistics and updates GitHub Pages. Uploads are
 manual, and Windows stores the connection token in Credential Manager.
 See [dashboard setup and history preservation](Docs/DashboardUpload.md).
+
+## Watch the dancer
+
+On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easier chart or **Down twice** for a harder one. Press **D** to watch. If **D** is mapped to a game control, use **Shift+F10**, as shown on the wheel. Playback starts one second before the first step.
+
+By default, the dancer appears centered above the scrolling arrows. Press **L** or click **Show side by side** to put the arrows on the left and the dancer on the right. You can switch layouts while playing or paused. StepMania remembers your choice for the next demo.
+
+The arrows use your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. The dancer’s shoes and pad panels show where each foot lands. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
+
+Dance Single, Dance Double, Pump Single and Pump Double are supported. When two players are joined, the demo follows the difficulty selected by the player who joined first.
+
+| Control | Action |
+| --- | --- |
+| Start or Space | Pause, resume, or replay after the dancer returns to center |
+| L, the pad’s Select button, or the layout button in the upper right | Switch between side by side and dancer above arrows |
+| Drag on the dancer with the left mouse button | Rotate around the pad |
+| Mouse wheel over the dancer | Zoom the dancer in or out |
+| Home | Restore the rear 45-degree view |
+| Esc or the pad’s Back button | Return to the same song and difficulty |
+
+| Dancer above arrows (default) | Side by side |
+| --- | --- |
+| ![Springtime paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) | ![The same step paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) |
 
 ## Record and replay
 

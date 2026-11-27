@@ -1,6 +1,7 @@
 #include "global.h"
 #include "ScreenSelectMusic.h"
 #include "GameplayReplay.h"
+#include "ScreenFootnotes.h"
 #include "ScreenManager.h"
 #include "PrefsManager.h"
 #include "SongManager.h"
@@ -53,7 +54,10 @@ AutoScreenMessage( SM_SortOrderChanging );
 AutoScreenMessage( SM_SortOrderChanged );
 AutoScreenMessage( SM_BackFromPlayerOptions );
 AutoScreenMessage( SM_ReplayBrowserClosed );
+AutoScreenMessage( SM_FootnotesClosed );
 AutoScreenMessage( SM_ConfirmDeleteSong );
+
+static const DeviceInput FOOTNOTES_KEY(DEVICE_KEYBOARD, KEY_Cd);
 
 static RString g_sCDTitlePath;
 static bool g_bWantFallbackCdTitle;
@@ -405,12 +409,38 @@ void ScreenSelectMusic::Update( float fDeltaTime )
 }
 
 
+void ScreenSelectMusic::OpenFootnotes()
+{
+	if(m_SelectionState == SelectionState_Finalized) return;
+
+	const Steps* steps = ScreenFootnotes::SelectedSteps();
+	if(!steps || steps->m_pSong != m_MusicWheel.GetSelectedSong()) {
+		SCREENMAN->SystemMessage("Highlight a song and choose a chart to watch the dancer.");
+		return;
+	}
+	if(!FootnotesDancer::Layout(*steps)) {
+		SCREENMAN->SystemMessage("Footnotes supports Dance and Pump single and double charts.");
+		return;
+	}
+	m_bResumeSampleAfterFootnotes = !m_sSampleMusicToPlay.empty() &&
+		(g_bSampleMusicWaiting || SOUND->GetMusicPath() == m_sSampleMusicToPlay);
+	g_bSampleMusicWaiting = false;
+	m_MusicWheel.Move(0);
+	SCREENMAN->AddNewScreenToTop("ScreenFootnotes", SM_FootnotesClosed);
+}
+
 bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 {
 	if(input.DeviceI == DeviceInput(DEVICE_KEYBOARD, KEY_F10))
 	{
 		if(input.type == IET_FIRST_PRESS && !IsTransitioning())
 		{
+			const bool shift = INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LSHIFT), &input.InputList)
+				|| INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_RSHIFT), &input.InputList);
+			if(shift) {
+				if(INPUTMAPPER->IsMapped(FOOTNOTES_KEY)) OpenFootnotes();
+				return true;
+			}
 			RString error;
 			if(GameplayReplay::CheckContext(error)) SCREENMAN->AddNewScreenToTop("ScreenReplayBrowser", SM_ReplayBrowserClosed);
 			else SCREENMAN->SystemMessage(error);
@@ -452,6 +482,15 @@ bool ScreenSelectMusic::Input( const InputEventPlus &input )
 
 	if( !IsTransitioning() && m_SelectionState != SelectionState_Finalized )
 	{
+		// Leave mapped controls and keyboard chords such as Ctrl+D to their usual handlers.
+		if(input.type == IET_FIRST_PRESS && input.DeviceI == FOOTNOTES_KEY && !input.GameI.IsValid() &&
+			std::none_of(input.InputList.begin(), input.InputList.end(), [](const DeviceInput& key) {
+				return key.device == DEVICE_KEYBOARD && key.bDown && key != FOOTNOTES_KEY;
+			})) {
+			OpenFootnotes();
+			return true;
+		}
+
 		bool bHoldingCtrl = 
 		INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LCTRL)) ||
 		INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_RCTRL));
@@ -1159,7 +1198,13 @@ void ScreenSelectMusic::HandleMessage( const Message &msg )
 
 void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 {
-	if(SM == SM_ReplayBrowserClosed)
+	if(SM == SM_FootnotesClosed)
+	{
+		// Resume the preview without reselecting the song or resetting the chosen difficulty.
+		g_StartedLoadingAt.Touch();
+		g_bSampleMusicWaiting = m_bResumeSampleAfterFootnotes;
+	}
+	else if(SM == SM_ReplayBrowserClosed)
 	{
 		m_MusicWheel.ChangeMusic(0); // Resume this song's preview after replay viewing.
 	}
@@ -2067,6 +2112,10 @@ class LunaScreenSelectMusic: public Luna<ScreenSelectMusic>
 {
 public:
 	static int GetGoToOptions( T* p, lua_State *L ) { lua_pushboolean( L, p->GetGoToOptions() ); return 1; }
+	static int GetFootnotesShortcut( T*, lua_State *L ) {
+		lua_pushstring(L, INPUTMAPPER->IsMapped(FOOTNOTES_KEY) ? "Shift+F10" : "D");
+		return 1;
+	}
 	static int GetMusicWheel( T* p, lua_State *L ) {
 		p->GetMusicWheel()->PushSelf(L);
 		return 1;
@@ -2091,6 +2140,7 @@ public:
 	{
   		ADD_METHOD( GetGoToOptions );
 		ADD_METHOD( GetMusicWheel );
+		ADD_METHOD( GetFootnotesShortcut );
 		ADD_METHOD( OpenOptionsList );
 		ADD_METHOD( CanOpenOptionsList );
 	}

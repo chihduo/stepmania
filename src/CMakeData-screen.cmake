@@ -2,6 +2,9 @@ list(APPEND SMDATA_SCREEN_GAMEPLAY_SRC
             "ScreenGameplay.cpp"
             "ScreenGameplayLesson.cpp"
             "ScreenGameplayNormal.cpp"
+            "FootnotesDancer.cpp"
+            "FootnotesNoteField.cpp"
+            "ScreenFootnotes.cpp"
             "ScreenGameplayReplay.cpp"
             "ScreenGameplayShared.cpp"
             "ScreenGameplaySyncMachine.cpp")
@@ -9,6 +12,9 @@ list(APPEND SMDATA_SCREEN_GAMEPLAY_SRC
 list(APPEND SMDATA_SCREEN_GAMEPLAY_HPP
             "ScreenGameplay.h"
             "ScreenGameplayNormal.h"
+            "FootnotesDancer.h"
+            "FootnotesNoteField.h"
+            "ScreenFootnotes.h"
             "ScreenGameplayReplay.h"
             "ScreenGameplayShared.h"
             "ScreenGameplaySyncMachine.h")

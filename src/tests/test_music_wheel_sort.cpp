@@ -1,5 +1,8 @@
 // Headless checks linked against the application's actual wheel implementation.
 #include "global.h"
+#ifdef HAVE_X11
+#include "arch/InputHandler/InputHandler_X11.h"
+#endif
 #include "RageSound.h"
 #include "GameConstantsAndTypes.h"
 #include "MusicWheelItem.h"
@@ -153,6 +156,18 @@ int main(int argc, char** argv)
 {
 	assert(argc == 2);
 	RageThreadRegister thread("Music wheel sort test");
+#ifdef HAVE_X11
+	// Two taps cross the display server's 32-bit rollover. The game clock
+	// has a different origin and has itself gone through multiple rollovers.
+	const uint32_t offsetMs = 1300;
+	const int64_t epoch = (int64_t(3) << 32) + offsetMs;
+	const int64_t nowMs = epoch + 40;
+	const auto first = InputHandler_X11::EventTime(UINT32_MAX - 149, offsetMs, nowMs);
+	const auto second = InputHandler_X11::EventTime(20, offsetMs, nowMs);
+	assert(second.m_secs == (epoch + 20) / 1000);
+	assert(second.m_us == ((epoch + 20) % 1000) * 1000);
+	assert(fabsf((second - first) - .17f) < .00001f);
+#endif
 	SetCommandlineArguments(argc, argv);
 	HOOKS = ArchHooks::Create();
 	HOOKS->Init();

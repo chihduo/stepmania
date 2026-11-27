@@ -429,6 +429,7 @@ void ScreenManager::Update( float fDeltaTime )
 		SendMessageToTopScreen( SM_GainFocus );
 		SendMessageToTopScreen( SM );
 		SendMessageToTopScreen( SM2 );
+		RefreshCreditsMessages();
 	}
 
 	/* Screens take some time to load.  If we don't do this, then screens

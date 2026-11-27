@@ -113,6 +113,8 @@ public:
 
 	void FadeToFail();
 	void CacheAllUsedNoteSkins();
+	static float GetReadBPM(PlayerNumber pn);
+	static void CacheNoteFieldData(PlayerState* state, const NoteData& notes);
 	TapNoteScore GetLastTapNoteScore() const { return m_LastTapNoteScore; }
 	void ApplyWaitingTransforms();
 	void SetPaused( bool bPaused ) { m_bPaused = bPaused; }
