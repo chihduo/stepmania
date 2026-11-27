@@ -808,6 +808,32 @@ Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-positi
 
 ## Artwork for newly installed song packs
 
+### Windows artwork abort investigation
+
+The supplied build 23 log stops during input setup, 2.56 seconds after startup.
+Its splash PNG triggers an sRGB warning with a garbled filename. The PNG reader
+used the file handle as the warning context. Build `770ce24f63` corrects this
+and decodes grayscale transparency at the original sample depth. The exact
+artwork involved in the reported exit remains unknown. The exporter now flushes
+the song directory, candidate path and type to `Logs/log.txt` before decoding.
+
+Windows build 24.1 passed the x64 startup check. The packaged executable ran
+offline under Wine with normal log buffering. All 3,816 native cache files,
+six still images and one movie yielded dashboard thumbnails. A separate upgrade
+test used a copy of the saved profile, charts matching the backed-up directory
+names and image files reconstructed from cached pixels. Builds 23 and 24
+produced identical contents for 6,071 individual play records, 1,120 song
+metadata files and 1,071 thumbnail envelopes.
+
+The portable ZIP has SHA-256
+`e8ec8997708ef69fc9d91081dcc9a19fbc4eacc66a0b853feaf22d513aa0ca70`.
+Updating build 23 requires the two files in `Program/`. The compact local update
+is 5,231,877 bytes and contains byte-identical copies of both files from the
+official archive. [Windows build 24.1](https://github.com/chihduo/stepmania/actions/runs/46040400636)
+and [downloadable artifact](https://github.com/chihduo/stepmania/actions/runs/46040400636/artifacts/15219997038).
+
+### Initial artwork implementation
+
 The latest successful dashboard upload contains new play records but no new
 song metadata or images. Existing source fixes resolve serialized SongIDs and
 read Cache/Banner correctly; the last successful GitHub Windows build predates

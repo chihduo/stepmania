@@ -316,6 +316,11 @@ Completed the preview adjustment from `367b0bfe32`. Raise both top receptor pres
 
 ## Artwork for newly installed song packs
 
+Windows build 24.1 corrects PNG loading and records the active artwork file in
+the local log before decoding it. Verification covered the portable executable,
+the earlier banner cache and an offline upgrade from the existing export.
+[Windows build 24.1](https://github.com/chihduo/stepmania/actions/runs/46040400636)
+
 Implement the approved banner solution on main. Capture dedicated banners,
 jackets, still backgrounds and pack banners for every played song that resolves
 in the loaded song library. Try cached/native images, retain previously exported
