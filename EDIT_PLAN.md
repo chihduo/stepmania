@@ -304,3 +304,7 @@ Completed: promote the verified shared-theme helper from `440122a288`. Lower the
 ## Readable profile editor
 
 Completed: promote `1a2637a9ca` with dark profile-editor/keypad text, mint/pink cursors, a cream inactive-menu overlay, readable help and the edited profile's name. Retain inherited input/save behavior. Native 16:9/4:3 editing, cancellation and save/reload checks pass. Include the guide and final preview; no Windows build or ZIP.
+
+## Lower receptors and larger timing numbers
+
+Completed: selectively promote gameplay checkpoint `d13ed4dbe1`. Lower normal-scroll receptors another 12 theme pixels and enlarge timing text to 1.2 with lane-aware width limits at its 1.32 pulse peak. Native checks cover six layouts with at least eight theme pixels between adjacent labels. Package the two Lua files for existing installations; no executable build. The upload-menu preview remains on the feature branch.

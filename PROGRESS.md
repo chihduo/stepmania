@@ -792,3 +792,11 @@ Promoted the completed layout change from Chiikawa checkpoint `440122a288`: Norm
 Promoted Chiikawa checkpoint `1a2637a9ca`. Reproduced white text on cream in Options → Profiles → Edit; the wrapper now styles labels, values, keypad, cursors and dimmer, identifies the profile, and retains the fallback input/save handlers. Native 16:9/4:3 checks confirm numeric editing/cancellation, boolean changes and save/reload while preserving the synthetic profile's GUID and song count. Lua/theme checks, 19 asset hashes, 44 guide links and diff whitespace pass. The release includes a final native capture and two-file update instructions. No executable or Windows ZIP was built.
 
 The user's actual missing-play-record report remains unresolved pending current Windows Save/Logs. The user confirmed the historical log-repair ZIP was never applied. The only patch installed in the supplied Windows folder added 706 dashboard outbox files and overwrote no existing files; no local profile or play-log repair was installed there.
+
+## Lower receptors and larger timing numbers
+
+Promoted gameplay checkpoint `d13ed4dbe1`: Normal -120 → -108 and Lower -101 → -89; reverse anchors unchanged. Timing labels use 1.2 zoom and 1.32 peak zoom. Long labels compress horizontally according to actual lane spacing, reserving eight theme pixels between adjacent peak-size labels while retaining the enlarged height.
+
+Six isolated native cases pass: Normal/Lower, P1/P2, centered 4:3, reverse with 50% Mini and Classic. Synthetic 12/35/123/180 ms labels confirm an eight-pixel minimum gap at peak size, and captures show score/receptor clearance. Logs contain no Lua command errors; focused theme checks and Lua syntax pass. Updated the guide and native preview. No executable was rebuilt or workflow triggered; the two Lua files can be copied into the existing portable installation. The upload-menu preview is not included in this promotion.
+
+Promotion checks pass: exact selected-file comparison, 22 release hashes, 45 local documentation links and diff whitespace. The Lua-only package is `out/lua-updates/StepMania-gameplay-lower-receptors-larger-offsets.zip`.
