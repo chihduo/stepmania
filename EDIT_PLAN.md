@@ -358,3 +358,8 @@ fills artwork for its new play and an earlier song without replaying it.
 ## Upload menu focus
 
 Completed the plain-label change from `bcb2773e3c` and promoted `45a213d6d4` so build 23.1 can use the same focus style with a single Chiikawa metrics update.
+
+## Gameplay speed readout
+
+Moved the shared speed readout above the profile name. Native gameplay checks
+measured a 13-unit gap in Chiikawa at 640×480 and Classic at 1280×720 for both Shift shortcuts.

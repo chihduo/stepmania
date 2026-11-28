@@ -6,7 +6,8 @@ end
 
 return Def.ActorFrame {
 	InitCommand = function(self)
-		self:xy(SCREEN_LEFT + 16, SCREEN_BOTTOM - 16):zoom(1.5)
+		-- Leave the bottom row free for the profile name in ScreenSystemLayer.
+		self:xy(SCREEN_LEFT + 16, SCREEN_BOTTOM - 40):zoom(1.5)
 	end,
 	LoadFont("ScreenGameplay", "playback rate") .. {
 		Name = "Rate",
