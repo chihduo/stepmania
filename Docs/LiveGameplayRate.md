@@ -8,7 +8,7 @@ Hold either Shift key and press an arrow:
 | Shift + Down or Shift + Left | -0.1x |
 | Shift + Up + Down or Shift + Left + Right | Set to 1.0x |
 
-For example, tapping and releasing Up, Down, Down while holding Shift changes 1.0x to 1.1x, then 1.0x, then 0.9x. Each new arrow press changes the rate once. Holding an arrow does not repeat the adjustment. The rate is limited to 0.2x through 3.0x. The latest multiplier (for example, `1.1x`) pops up at the bottom-left with the theme's W1/FLAWLESS color and glow, then remains visible for the rest of the song. The default theme uses its bold italic font. Each adjustment immediately replaces the value and restarts the animation.
+For example, tapping and releasing Up, Down, Down while holding Shift changes 1.0x to 1.1x, then 1.0x, then 0.9x. Each new arrow press changes the rate once. Holding an arrow does not repeat the adjustment. The rate is limited to 0.2x through 3.0x. The latest multiplier (for example, `1.1x`) pops up just above the bottom-left profile name with the theme's W1/FLAWLESS color and glow, then remains visible for the rest of the song. The default theme uses its bold italic font. Each adjustment immediately replaces the value and restarts the animation.
 
 To reset, hold either Shift and press both arrows in an opposite pair. The reset takes effect when the second arrow is pressed, in either order. Holding or releasing the pair makes no further changes. This sets the current play to exactly 1.0x even if its original rate was different; the original setting still returns when the play ends.
 
