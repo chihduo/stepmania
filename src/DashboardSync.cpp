@@ -11,6 +11,7 @@
 #include "RageFile.h"
 #include "RageFileManager.h"
 #include "RageFileDriverMemory.h"
+#include "RageLog.h"
 #include "RageSurface.h"
 #include "RageSurface_Load.h"
 #include "RageSurface_Save_PNG.h"
@@ -30,6 +31,7 @@
 #include <set>
 #include <stdexcept>
 #ifdef _WIN32
+#include "archutils/Win32/DashboardMovie.h"
 #include <windows.h>
 #include <winhttp.h>
 #include <wincred.h>
@@ -309,7 +311,7 @@ struct ArtworkCandidate
 };
 
 static RString MakeThumbnail(Snapshot& s,const ArtworkCandidate& candidate,const RString& cached,
-	RString& method,RString& error)
+	RString& method,RString& error,const std::atomic<bool>& cancel)
 {
 	const RString& path=candidate.path;
 	const FileType type=ActorUtil::GetFileType(path);
@@ -318,18 +320,28 @@ static RString MakeThumbnail(Snapshot& s,const ArtworkCandidate& candidate,const
 	if(installed && type==FT_Bitmap)
 	{
 		method="image";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: reading %s \"%s\"", candidate.kind, path.c_str()));
 		image=RageSurfaceUtils::LoadFile(path,error);
 	}
 	if(!image && FILEMAN->IsAFile(cached))
 	{
 		method="cache";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: reading cached %s \"%s\"", candidate.kind, cached.c_str()));
 		image=RageSurfaceUtils::LoadSurface(cached);
 	}
 #ifdef HAVE_FFMPEG
 	if(!image && installed && type==FT_Movie && RString(candidate.kind)=="banner")
 	{
 		method="movie_frame";
+		LOG->TraceFlushed(ssprintf("Dashboard artwork: decoding movie %s \"%s\"", candidate.kind, path.c_str()));
+#ifdef _WIN32
+		image=DashboardMovie::Load(path,cancel,error);
+		if(!image) CheckCancel(cancel);
+#else
 		image=RageSurfaceUtils::LoadMovieThumbnail(path,160,error);
+#endif
+		if(!image) LOG->TraceFlushed(ssprintf("Dashboard artwork: skipping movie banner \"%s\": %s",
+			path.c_str(),error.c_str()));
 	}
 #endif
 	if(!image)
@@ -367,7 +379,7 @@ static Json::Value ReadArtworkIndex(const RString& path)
 }
 
 static RString SelectArtwork(Snapshot& s,const RString& metadataPath,Json::Value& index,
-	std::initializer_list<ArtworkCandidate> candidates,Json::Value& detail)
+	std::initializer_list<ArtworkCandidate> candidates,Json::Value& detail,const std::atomic<bool>& cancel)
 {
 	const RString previous=PreviousBanner(metadataPath);
 	const Json::Value known=index[metadataPath];
@@ -392,7 +404,7 @@ static RString SelectArtwork(Snapshot& s,const RString& metadataPath,Json::Value
 				return previous;
 			}
 			RString error,method;
-			const RString banner=MakeThumbnail(s,candidate,cached,method,error);
+			const RString banner=MakeThumbnail(s,candidate,cached,method,error,cancel);
 			if(!banner.empty())
 			{
 				Json::Value entry;
@@ -452,10 +464,12 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 	for(size_t i=0;i<s.songs.size();++i)
 	{
 		CheckCancel(cancel);
-		progress(ssprintf("Preparing song artwork: %u / %u",unsigned(i+1),unsigned(s.songs.size())));
+		const RString position=ssprintf("Preparing song artwork: %u / %u",unsigned(i+1),unsigned(s.songs.size()));
+		progress(position);
 		const auto& song=s.songs[i];
 		Json::Value metadata=song.metadata, detail;
 		const RString dir=metadata["dir"].asString(), pack=PackDirectory(dir);
+		LOG->TraceFlushed(position+" - "+dir);
 		const RString metaPath=prefix+"songs/"+Hash(dir)+".json";
 		detail["dir"]=dir; detail["title"]=metadata["title"];
 
@@ -463,7 +477,7 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 		{
 			const RString packPath=prefix+"packs/"+Hash(pack)+".json";
 			Json::Value packDetail;
-			RString banner=SelectArtwork(s,packPath,index,{{"pack_banner","Banner",song.packBanner}},packDetail);
+			RString banner=SelectArtwork(s,packPath,index,{{"pack_banner","Banner",song.packBanner}},packDetail,cancel);
 			packBanners[pack]=banner;
 			if(!banner.empty())
 			{
@@ -473,7 +487,7 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 			if(!song.packBanner.empty() || !banner.empty()) report["packs"][pack]=packDetail;
 		}
 		RString banner=SelectArtwork(s,metaPath,index,{{"banner","Banner",song.banner},
-			{"jacket","Jacket",song.jacket},{"background","Background",song.background}},detail);
+			{"jacket","Jacket",song.jacket},{"background","Background",song.background}},detail,cancel);
 		metadata["banner"]=banner;
 		AddFile(s,metaPath,Json(metadata));
 		if(banner.empty() && packBanners.count(pack) && !packBanners.at(pack).empty())
@@ -524,6 +538,8 @@ void Export(Snapshot& s,const Progress& progress,const std::atomic<bool>& cancel
 	Write(ROOT+"artwork-report.json",Json(report));
 	Write(ROOT+"pending.json",Json(pending));
 	s.artwork.complete=true;
+	LOG->TraceFlushed(ssprintf("Dashboard artwork complete: %u ready, %u missing, %u song folders unavailable.",
+		s.artwork.ready, s.artwork.missing, s.artwork.unavailable));
 }
 static RString HttpError(int code)
 {

@@ -28,7 +28,7 @@ void RageFile_png_read( png_struct *png, png_byte *p, png_size_t size )
 		/* png_error will call PNG_Error, which will longjmp.  If we just pass
 		 * GetError().c_str() to it, a temporary may be created; since control
 		 * never returns here, it may never be destructed and we could leak. */
-		static char error[256];
+		char error[256];
 		strncpy( error, f->GetError(), sizeof(error) );
 		error[sizeof(error)-1] = 0;
 		png_error( png, error );
@@ -55,9 +55,8 @@ void PNG_Error( png_struct *png, const char *error )
 
 void PNG_Warning( png_struct *png, const char *warning )
 {
-	// FIXME: Mismatched libpng headers vs. library causes a segfault here on MinGW
 	CHECKPOINT_M(ssprintf("PNG warning during processing: %s", warning));
-	error_info *info = (error_info *) png_get_io_ptr(png);
+	const auto *info = static_cast<const error_info *>(png_get_error_ptr(png));
 	LOG->Trace( "loading \"%s\": warning: %s", info->fn, warning );
 }
 
@@ -88,7 +87,7 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 	RageSurface *volatile img = nullptr;
 	CHECKPOINT_M("Potential issue with png jump about to be analyzed.");
 
-	png_byte** row_pointers= nullptr;
+	png_byte** volatile row_pointers = nullptr;
 
 	// Throwing an exception in the error callback would make the exception
 	// pass through C code, which is undefined behavior.  Works fine on Linux,
@@ -131,7 +130,6 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 
 	/* These are set for type == PALETTE. */
 	RageSurfaceColor colors[256];
-	int iColorKey = -1;
 
 	/* We import three types of files: paletted, RGBX and RGBA.  The only difference
 	 * between RGBX and RGBA is that RGBX won't set the alpha mask, so it's easier
@@ -140,7 +138,15 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 	switch( color_type )
 	{
 	case PNG_COLOR_TYPE_GRAY:
-		/* Fake PNG_COLOR_TYPE_GRAY. */
+		if( png_get_valid(png, info_ptr, PNG_INFO_tRNS) )
+		{
+			// Compare the transparency key at the original sample depth.
+			png_set_tRNS_to_alpha( png );
+			png_set_gray_to_rgb( png );
+			type = RGBA;
+			break;
+		}
+		/* Represent opaque grayscale with a palette. */
 		for( int i = 0; i < 256; ++i )
 		{
 			colors[i].r = colors[i].g = colors[i].b = (int8_t) i;
@@ -168,18 +174,13 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 	}
 
 	CHECKPOINT_M("PNG color analysis about to begin.");
-	if( color_type == PNG_COLOR_TYPE_GRAY )
-	{
-		png_color_16 *trans;
-		if( png_get_tRNS( png, info_ptr, nullptr, nullptr, &trans ) == PNG_INFO_tRNS )
-			iColorKey = trans->gray;
-	}
-	else if( color_type == PNG_COLOR_TYPE_PALETTE )
+	if( color_type == PNG_COLOR_TYPE_PALETTE )
 	{
 		int num_palette;
 		png_color *palette;
 		int ret = png_get_PLTE( png, info_ptr, &palette, &num_palette );
-		ASSERT( ret == PNG_INFO_PLTE );
+		if( ret != PNG_INFO_PLTE )
+			png_error( png, "Missing PNG palette" );
 
 		png_byte *trans = nullptr;
 		int num_trans = 0;
@@ -195,7 +196,7 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 				colors[i].a = trans[i];
 		}
 	}
-	else
+	else if( color_type == PNG_COLOR_TYPE_RGB || color_type == PNG_COLOR_TYPE_RGB_ALPHA )
 	{
 		/* If we have RGB image and tRNS, it's a color key.  Just convert it to RGBA. */
 		if( png_get_valid(png, info_ptr, PNG_INFO_tRNS) )
@@ -218,9 +219,6 @@ static RageSurface *RageSurface_Load_PNG( RageFile *f, const char *fn, char erro
 	case PALETTE:
 		img = CreateSurface( width, height, 8, 0, 0, 0, 0 );
 		memcpy( img->fmt.palette->colors, colors, 256*sizeof(RageSurfaceColor) );
-
-		if( iColorKey != -1 )
-			img->format->palette->colors[ iColorKey ].a = 0;
 
 		break;
 	case RGBX:

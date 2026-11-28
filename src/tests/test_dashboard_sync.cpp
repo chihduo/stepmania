@@ -122,7 +122,32 @@ int main(int argc,char** argv)
 	s.songs.push_back(song);
 	s.logs={"/Save/Upload/one.xml","/Save/Upload/copy.xml","/Save/Upload/other.xml"};
 	std::atomic<bool> cancel(false);auto progress=[](const RString&){};
+	// The shipped splash uses an older sRGB profile also found on song artwork.
+	FILEMAN->Mount("dir",Dirname(__FILE__)+"../../Data/","/dashboard-png-test/");
+	LOG->SetLogToDisk(true);
+	{
+		std::unique_ptr<RageSurface> image(RageSurfaceUtils::LoadFile("/dashboard-png-test/splash.png",error));
+		assert(image);
+		// Three grayscale pixels. Only the first matches the source transparency key.
+		for(const char* sample : {
+			"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABEAAAAABuG5crAAAAAnRSTlMSNC/TSV4AAAAPSURBVHicYxAyETL9/x8ABVsCjLpUrRwAAAAASUVORK5CYII=",  // 16-bit samples; the first two have the same high byte.
+			"iVBORw0KGgoAAAANSUhEUgAAAAMAAAABBAAAAAD7e6ZpAAAAAnRSTlMAA++anIIAAAALSURBVHicYzD5AAABWwElaNA3twAAAABJRU5ErkJggg=="   // 4-bit samples before grayscale expansion.
+		})
+		{
+			write("/Save/gray-key.png",Unbase64(sample));
+			image.reset(RageSurfaceUtils::LoadFile("/Save/gray-key.png",error));
+			assert(image && image->w==3 && image->h==1 && image->fmt.BytesPerPixel==4);
+			assert(image->pixels[3]==0 && image->pixels[7]==255 && image->pixels[11]==255);
+		}
+	}
 	Export(s,progress,cancel);
+	const RString diagnostic=read("/Logs/log.txt"); // Read while the writer is open and normal flushing is off.
+	if(diagnostic.find("warning: iCCP")!=RString::npos)
+		assert(diagnostic.find("loading \"/dashboard-png-test/splash.png\": warning: iCCP")!=RString::npos);
+	assert(diagnostic.find("Preparing song artwork: 1 / 1 - Songs/Test/Song/")!=RString::npos);
+	assert(diagnostic.find("Dashboard artwork: reading banner \"/Save/test-banner.png\"")!=RString::npos);
+	assert(diagnostic.find("Dashboard artwork complete: 1 ready")!=RString::npos);
+	LOG->SetLogToDisk(false);
 	assert(s.files.size()==5); // snapshot, single unique play, manifest, metadata, banner
 	assert(s.artwork.complete && s.artwork.ready==1 && s.artwork.fallback==0 && s.artwork.missing==0);
 	assert(!s.artwork.uploadCompared && s.artwork.Text().find("uploaded")==RString::npos);

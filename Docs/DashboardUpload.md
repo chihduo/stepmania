@@ -85,6 +85,11 @@ banner, the bundled movie decoder can extract a frame from the declared banner
 movie. It samples around one second into the clip, or near the middle of a
 short loop. Only the small PNG is uploaded.
 
+On Windows, each uncached movie banner gets its own decoder process. If the
+decoder exits unexpectedly or takes more than 15 seconds, the upload continues
+with other artwork and keeps the song's play statistics. `Logs/log.txt` and
+`Save/Dashboard/artwork-report.json` identify the skipped banner and the reason.
+
 If the banner is unavailable, StepMania tries the jacket and then a still
 background. The dashboard uses the pack's shared image for songs that still
 have no artwork. A song-specific image already on the dashboard takes priority
@@ -110,6 +115,13 @@ the selected image type and any failed attempts, including unreadable files or
 unsupported codecs. It also lists songs the game could no longer locate. This
 report and the thumbnail index stay on your PC. Keep `Save/Dashboard/outbox`
 when upgrading so the game retains previously exported and recovered artwork.
+
+If the game closes while preparing artwork, copy `Logs/log.txt` from your
+portable game folder before starting the game again. Look at the last
+`Preparing song artwork` or `Dashboard artwork` entry. The game writes the
+song folder and the image, cached file or movie it is about to read to disk
+before opening it. `LogToDisk=1` in the `[Options]` section of
+`Save/Preferences.ini` enables this local log.
 
 The data branch stores statistics under `profiles/<guid>/` and content-addressed
 banner envelopes under `banners/`. GitHub Actions verifies and converts the banner

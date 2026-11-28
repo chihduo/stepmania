@@ -285,6 +285,7 @@ int MovieDecoder_FFMpeg::DecodePacket( float fTargetTime )
 		 * to give it a buffer to read from since it tries to read anyway. */
 		m_Packet.data = m_Packet.size ? m_Packet.data : nullptr;
 #if LIBAVCODEC_VERSION_MAJOR < 58
+		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
 		len = avcodec::avcodec_decode_video2(
 				m_pStreamCodec,
 				m_Frame, &iGotFrame,
@@ -490,7 +491,15 @@ RString MovieDecoder_FFMpeg::Open( RString sFile, avcodec::AVInputFormat* format
 
 	// A thumbnail needs only a few frames. Frame threading can buffer the
 	// entire contents of a short loop in the older bundled decoder.
-	if(format) m_pStreamCodec->thread_count=1;
+	if(format)
+	{
+		m_pStreamCodec->thread_count=1;
+#if LIBAVCODEC_VERSION_MAJOR < 58
+		// Thumbnails stop before EOF. The bundled MPEG-4 decoder can fail on
+		// close with buffered B-frames if it retains ownership of the output.
+		m_pStreamCodec->refcounted_frames=1;
+#endif
+	}
 	RString sError = OpenCodec();
 	if( !sError.empty() )
 		return ssprintf( "AVCodec (%s): %s", sFile.c_str(), sError.c_str() );
@@ -546,6 +555,9 @@ void MovieDecoder_FFMpeg::Close()
 {
 	if( m_pStreamCodec && m_pStreamCodec->codec )
 	{
+#if LIBAVCODEC_VERSION_MAJOR < 58
+		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
+#endif
 		avcodec::avcodec_close( m_pStreamCodec );
 	}
 	m_pStream = nullptr;
@@ -577,12 +589,21 @@ RageSurface* MovieDecoder_FFMpeg::ScaleFrame(int maxSize)
 	m_swsctx=avcodec::sws_getCachedContext(m_swsctx, w,h,avcodec::PixelFormat(m_Frame->format),
 		outW,outH,avcodec::AV_PIX_FMT_RGBA,SWS_BILINEAR,nullptr,nullptr,nullptr);
 	if(!m_swsctx) return nullptr;
+	// Let libavutil supply the alignment, stride and padding its scaler expects.
+	// The game surface stores only the visible pixels of each row.
+	auto freeFrame=[](avcodec::AVFrame* frame) { avcodec::av_frame_free(&frame); };
+	std::unique_ptr<avcodec::AVFrame,decltype(freeFrame)> rgba(avcodec::av_frame_alloc(),freeFrame);
+	if(!rgba) return nullptr;
+	rgba->format=avcodec::AV_PIX_FMT_RGBA;
+	rgba->width=outW;
+	rgba->height=outH;
+	if(avcodec::av_frame_get_buffer(rgba.get(),32)<0 ||
+		avcodec::sws_scale(m_swsctx,m_Frame->data,m_Frame->linesize,0,h,rgba->data,rgba->linesize)!=outH)
+		return nullptr;
 	std::unique_ptr<RageSurface> surface(CreateSurface(outW,outH,32,
 		Swap32BE(0xff000000),Swap32BE(0x00ff0000),Swap32BE(0x0000ff00),Swap32BE(0x000000ff)));
-	uint8_t* planes[4]={surface->pixels,nullptr,nullptr,nullptr};
-	int pitches[4]={surface->pitch,0,0,0};
-	if(avcodec::sws_scale(m_swsctx,m_Frame->data,m_Frame->linesize,0,h,planes,pitches)!=outH)
-		return nullptr;
+	for(int row=0;row<outH;++row)
+		memcpy(surface->pixels+row*surface->pitch,rgba->data[0]+row*rgba->linesize[0],outW*4);
 	return surface.release();
 }
 
