@@ -154,7 +154,7 @@ int main(int argc, char** argv)
 	assert(dancer.RestTime() > 4 && dancer.RestTime() < 6.5f);
 	assert(dancer.Sample(1.5f));
 	assert(dancer.Sample(dancer.RestTime()));
-	assert(dancer.Coaching() == "Face the screen");
+	assert(dancer.Warning().empty());
 	dancer.Close();
 
 	// The count-in follows the first playable panel after the opening mine and fake.
@@ -163,7 +163,12 @@ int main(int argc, char** argv)
 	late.SetTapNote(2, BeatToNoteRow(1), TAP_ORIGINAL_MINE);
 	late.SetTapNote(0, BeatToNoteRow(20), TAP_ORIGINAL_TAP);
 	late.SetTapNote(3, BeatToNoteRow(32), TAP_ORIGINAL_TAP);
-	late.SetTapNote(0, BeatToNoteRow(34), TAP_ORIGINAL_TAP);
+	// Two jumps one chart row apart force a fast step regardless of the chosen feet.
+	const int jump = BeatToNoteRow(34);
+	late.SetTapNote(0, jump, TAP_ORIGINAL_TAP);
+	late.SetTapNote(3, jump, TAP_ORIGINAL_TAP);
+	late.SetTapNote(1, jump + 1, TAP_ORIGINAL_TAP);
+	late.SetTapNote(2, jump + 1, TAP_ORIGINAL_TAP);
 	steps.SetNoteData(late);
 	dancer.Start(steps, 1.5f, 30);
 	waitForDancer();
@@ -171,8 +176,13 @@ int main(int argc, char** argv)
 	assert(dancer.FirstStepTime() == first);
 	assert(dancer.StartTime() == first - 1.5f);
 	assert(dancer.Sample(dancer.StartTime()));
+	assert(dancer.Warning().empty());
 	assert(dancer.Sample(dancer.FirstStepTime()));
-	assert(dancer.Coaching() != "Face the screen");
+	const float jumpSecond = steps.GetTimingData()->GetElapsedTimeFromBeatNoOffset(NoteRowToBeat(jump + 1));
+	assert(dancer.Sample(jumpSecond - 1.5f * .125f));
+	assert(!dancer.Warning().empty());
+	assert(dancer.Sample(dancer.RestTime()));
+	assert(dancer.Warning().empty());
 	dancer.Close();
 	return 0;
 }

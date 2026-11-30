@@ -9,7 +9,7 @@ node Utils/Footnotes/build.mjs ../stepmania-dance-bot
 node --test Utils/Footnotes/test.mjs
 ```
 
-The adapter runs the original parity solver, motion schedule, inverse kinematics and Three.js model. StepMania sends the selected chart’s note rows and timing conversions. The renderer takes indexed geometry once and receives the model’s world transforms, contact colors and coaching text at each sampled music position.
+The adapter runs the original parity solver, motion schedule, inverse kinematics and Three.js model. StepMania sends the selected chart’s note rows and timing conversions. The renderer takes indexed geometry once and receives the model’s world transforms, contact colors and fast-step warnings at each sampled music position.
 
 Footnotes and Three.js are distributed under the MIT license. The head and hands are adapted from the CC0 MakeHuman base mesh. The embedded interpreter is QuickJS-ng v0.18.0, built from its four core C files. [Footnotes](https://github.com/chihduo/footnotes) · [Three.js](https://github.com/mrdoob/three.js) · [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md) · [QuickJS-ng source](https://github.com/quickjs-ng/quickjs/tree/d7215b0ad3fc2c562e8317fd9bca058fd4863804)
 

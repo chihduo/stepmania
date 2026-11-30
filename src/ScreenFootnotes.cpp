@@ -27,6 +27,7 @@ REGISTER_SCREEN_CLASS(ScreenFootnotes);
 
 namespace {
 Preference<bool> g_DancerAboveArrows("FootnotesDancerAboveArrows", true);
+constexpr float cameraZoomStep = 1.15f;
 
 bool CursorIn(const RectF& bounds)
 {
@@ -130,7 +131,6 @@ void ScreenFootnotes::Init()
 	m_Header.StretchTo(RectF(SCREEN_LEFT, SCREEN_TOP, SCREEN_RIGHT, header));
 	panel(m_Footer, fieldColor, 1004);
 	m_Footer.StretchTo(RectF(SCREEN_LEFT, footer, SCREEN_RIGHT, SCREEN_BOTTOM));
-	panel(m_CueBackdrop, dancerColor, 1004);
 	panel(m_Divider, RageColor(.16f, .22f, .27f, 1), 1004);
 	panel(m_LayoutButton, RageColor(.12f, .20f, .26f, 1), 1004);
 	m_LayoutButton.StretchTo(m_LayoutButtonBounds);
@@ -144,15 +144,22 @@ void ScreenFootnotes::Init()
 		AddChild(&text);
 	};
 	const RageColor white(1, 1, 1, 1), muted(.72f, .82f, .86f, 1);
-	const float titleWidth = 2 * (m_LayoutButtonBounds.left - SCREEN_CENTER_X - 12);
+	// Keep the notice, centered song title, and layout button in separate columns.
+	const float noticeColumn = std::min(320.f, .30f * SCREEN_WIDTH);
+	const float titleWidth = SCREEN_WIDTH - 2 * (noticeColumn + 12);
 	label(m_Title, .85f, white);
 	m_Title.SetXY(SCREEN_CENTER_X, SCREEN_TOP + 20);
 	m_Title.SetMaxWidth(titleWidth / m_Title.GetZoom());
 	label(m_Chart, .53f, muted);
 	m_Chart.SetXY(SCREEN_CENTER_X, SCREEN_TOP + 41);
 	m_Chart.SetMaxWidth(titleWidth / m_Chart.GetZoom());
-	label(m_Cue, .82f, white);
-	label(m_Warning, .55f, RageColor(1, .77f, .35f, 1));
+	label(m_Notice, .55f, RageColor(1, .77f, .35f, 1));
+	m_Notice.SetHorizAlign(align_left);
+	m_Notice.SetXY(SCREEN_LEFT + 12, (SCREEN_TOP + header) / 2);
+	const float noticeWidth = (noticeColumn - 12) / m_Notice.GetZoom();
+	m_Notice.SetWrapWidthPixels(int(noticeWidth));
+	m_Notice.SetMaxWidth(noticeWidth);
+	m_Notice.SetMaxHeight((header - SCREEN_TOP - 8) / m_Notice.GetZoom());
 	label(m_Help, .60f, muted);
 	m_Help.SetXY(SCREEN_CENTER_X, SCREEN_BOTTOM - 14);
 	m_Help.SetMaxWidth((SCREEN_WIDTH - 24) / m_Help.GetZoom());
@@ -179,14 +186,11 @@ void ScreenFootnotes::ApplyLayout()
 	}
 	m_DancerBackdrop.StretchTo(dancer);
 	m_DancerBounds = dancer;
-	m_DancerBounds.bottom -= 46;
-	m_Dancer.SetViewport(m_DancerBounds, notes);
-	const float cues = m_DancerBounds.bottom;
-	m_CueBackdrop.StretchTo(RectF(dancer.left, cues, dancer.right, dancer.bottom));
-	m_Cue.SetXY(dancer.GetCenterX(), cues + 14);
-	m_Cue.SetMaxWidth((dancer.GetWidth() - 24) / m_Cue.GetZoom());
-	m_Warning.SetXY(dancer.GetCenterX(), cues + 34);
-	m_Warning.SetMaxWidth((dancer.GetWidth() - 24) / m_Warning.GetZoom());
+	// Frame the stacked dancer one wheel increment closer. The full panel accepts mouse input.
+	const float standardCameraHeight = dancer.GetHeight() - 46;
+	RectF camera = dancer;
+	camera.bottom = camera.top + std::min(dancer.GetHeight(), standardCameraHeight * (above ? cameraZoomStep : 1.f));
+	m_Dancer.SetViewport(camera, notes);
 	m_LayoutLabel.SetText(above ? "Show side by side   [L]" : "Stack above arrows   [L]");
 	if(m_Field) m_Field->SetLayout(notes, above);
 }
@@ -232,8 +236,7 @@ void ScreenFootnotes::BeginScreen()
 	m_Rate = GAMESTATE->m_SongOptions.GetCurrent().m_fMusicRate;
 	m_Dancer.ResetCamera();
 	m_Dancer.Start(*steps, m_Rate, m_Music.GetLengthSeconds());
-	m_Cue.SetText("Planning the footwork...");
-	m_Warning.SetText("");
+	m_Notice.SetText("Planning the footwork...");
 	RefreshHelp();
 }
 
@@ -255,8 +258,7 @@ void ScreenFootnotes::Fail(const RString& message)
 {
 	m_State = Error;
 	m_Music.Stop();
-	m_Cue.SetText(message);
-	m_Warning.SetText("");
+	m_Notice.SetText(message);
 	LOG->Warn("Footnotes: %s", message.c_str());
 	RefreshHelp();
 }
@@ -297,9 +299,8 @@ void ScreenFootnotes::Update(float delta)
 	const float second = GAMESTATE->m_Position.m_fMusicSecondsVisible;
 	m_Field->Sample(second, delta);
 	if(!m_Dancer.Sample(second)) { Fail(m_Dancer.Error()); return; }
-	const char* cue = second < m_Dancer.FirstStepTime() ? "Get ready" : m_Dancer.Coaching().c_str();
-	if(m_Cue.GetText() != cue) m_Cue.SetText(cue);
-	if(m_Warning.GetText() != m_Dancer.Warning()) m_Warning.SetText(m_Dancer.Warning());
+	const char* notice = second < m_Dancer.FirstStepTime() ? "Get ready" : m_Dancer.Warning().c_str();
+	if(m_Notice.GetText() != notice) m_Notice.SetText(notice);
 	if(second >= m_Dancer.RestTime()) {
 		m_Music.Stop();
 		m_State = Finished;
@@ -341,8 +342,8 @@ bool ScreenFootnotes::Input(const InputEventPlus& input)
 	} else if((keyboard && button == KEY_Cl) || input.MenuI == GAME_BUTTON_SELECT) {
 		ToggleLayout();
 	} else if(mouse) {
-		if(overDancer && button == MOUSE_WHEELUP) m_Dancer.Zoom(1.15f);
-		if(overDancer && button == MOUSE_WHEELDOWN) m_Dancer.Zoom(1/1.15f);
+		if(overDancer && button == MOUSE_WHEELUP) m_Dancer.Zoom(cameraZoomStep);
+		if(overDancer && button == MOUSE_WHEELDOWN) m_Dancer.Zoom(1 / cameraZoomStep);
 	} else if(keyboard && button == KEY_HOME) m_Dancer.ResetCamera();
 	else if((keyboard && (button == KEY_SPACE || button == KEY_ENTER)) || input.MenuI == GAME_BUTTON_START) {
 		if(m_State == Finished) Play();

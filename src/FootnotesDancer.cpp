@@ -69,7 +69,7 @@ struct FootnotesDancer::Session
 {
 	NoteData notes;
 	TimingData timing;
-	RString layout, script, error, coaching, warning;
+	RString layout, script, error, warning;
 	float rate = 1, end = 0, offset = 0, rest = 0, firstStep = 0;
 	std::atomic<bool> cancel{false}, complete{false};
 	std::thread worker;
@@ -223,12 +223,10 @@ struct FootnotesDancer::Session
 		Value frame(ctx, JS_Call(ctx, sample, JS_UNDEFINED, 1, &time.v));
 		if(!Check(frame.v)) return false;
 		Value buffer(ctx, JS_GetPropertyUint32(ctx, frame.v, 0));
-		Value cue(ctx, JS_GetPropertyUint32(ctx, frame.v, 1));
 		Value speed(ctx, JS_GetPropertyUint32(ctx, frame.v, 2));
 		if(!ReadBuffer(ctx, buffer.v, transforms) || transforms.size() != meshes.size() * 20) {
 			error = "Could not read the Footnotes pose."; return false;
 		}
-		coaching = ToString(ctx, cue.v);
 		warning = ToString(ctx, speed.v);
 		return true;
 	}
@@ -287,7 +285,6 @@ float FootnotesDancer::StartTime() const
 }
 float FootnotesDancer::RestTime() const { return m_Session->rest; }
 const RString& FootnotesDancer::Error() const { return m_Session->error; }
-const RString& FootnotesDancer::Coaching() const { return m_Session->coaching; }
 const RString& FootnotesDancer::Warning() const { return m_Session->warning; }
 
 void FootnotesDancer::SetViewport(const RectF& bounds, const RectF& noteBounds)
