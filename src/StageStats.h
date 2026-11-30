@@ -40,6 +40,14 @@ public:
 	vector<Song*>	m_vpPlayedSongs;
 	vector<Song*>	m_vpPossibleSongs;
 
+	// m_vpPlayedSongs includes starts (course navigation needs them). Only a
+	// natural chart end is eligible for persistent song counts and history.
+	struct SongCompletion
+	{
+		enum { Playing, ReachedEnd, Counted } state = Playing;
+		bool player[NUM_PLAYERS] = {};
+	} m_SongCompletion;
+
 	/** @brief Was an extra stage earned this goaround? */
 	EarnedExtraStage m_EarnedExtraStage;
 	/** @brief Was the gameplay exited by the Player giving up? */

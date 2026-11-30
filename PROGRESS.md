@@ -930,3 +930,10 @@ Merge the updated folders into the existing installation, keep `Save/` and
 ## Upload menu focus
 
 The Windows build 23.1 executable under Wine displayed the old `>` on the selected label. Replacing `Themes/chiikawa/metrics.ini` removed it on entry and on every focus change. All five actions, Up/Down wrap and return to the title passed with uploads disabled. Linux verification also passed at 16:9 and 4:3. The release includes the plain-label engine change for subsequent builds.
+
+## Completed-song play counts
+
+Native gameplay with fresh profiles recorded 0 plays after Back or an early
+failure, and 1 for both a clear and a failed grade at the chart's end. Neither
+interrupted run created an upload record. Engine tests also cover personal
+scores, course cancellation, versus play, duplicate messages, and replay isolation.

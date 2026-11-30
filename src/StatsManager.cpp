@@ -110,26 +110,64 @@ void StatsManager::CalcAccumPlayedStageStats()
 	m_AccumPlayedStageStats = AccumPlayedStageStats( m_vPlayedStageStats );
 }
 
+static void AddSongCounts( Profile &profile, PlayMode mode, const Style *style, const Steps &steps )
+{
+	StyleID sID;
+	sID.FromStyle( style );
+	++profile.m_iNumSongsPlayedByPlayMode[mode];
+	++profile.m_iNumSongsPlayedByStyle[sID];
+	++profile.m_iNumSongsPlayedByDifficulty[steps.GetDifficulty()];
+	++profile.m_iNumSongsPlayedByMeter[clamp(steps.GetMeter(), 0, MAX_METER)];
+}
+
+void StatsManager::RecordCompletedSong( StageStats &ss )
+{
+	auto &completion = ss.m_SongCompletion;
+	if( completion.state != StageStats::SongCompletion::ReachedEnd ||
+		GameplayReplay::IsPlaying() || GAMESTATE->m_bDemonstrationOrJukebox )
+		return;
+	completion.state = StageStats::SongCompletion::Counted;
+
+	// Count each finished course entry while its song and charts are current.
+	// A later skip or cancel must neither undo it nor count the next entry.
+	Profile *machine = PROFILEMAN->GetMachineProfile();
+	if( GAMESTATE->m_bMultiplayer )
+	{
+		// Cabinet multiplayer has a machine total and separate pad scores.
+		++machine->m_iNumTotalSongsPlayed;
+		FOREACH_HumanPlayer( pn )
+			completion.player[pn] = true;
+		return;
+	}
+
+	bool anyFinished = false;
+	FOREACH_HumanPlayer( pn )
+	{
+		const auto &player = ss.m_player[pn];
+		const PlayerState *state = GAMESTATE->m_pPlayerState[pn];
+		if( player.m_bFailed && (GAMESTATE->GetPlayerFailType(state) == FailType_Immediate ||
+			state->m_PlayerOptions.GetStage().m_LifeType == LifeType_Battery) )
+			continue; // This player's chart ended before the music did.
+
+		const Steps *steps = GAMESTATE->m_pCurSteps[pn];
+		PROFILEMAN->IncrementStepsPlayCount( GAMESTATE->m_pCurSong, steps, pn );
+		completion.player[pn] = true;
+		anyFinished = true;
+		AddSongCounts( *machine, ss.m_playMode, player.m_pStyle, *steps );
+		if( Profile *profile = PROFILEMAN->GetProfile(pn) )
+		{
+			++profile->m_iNumTotalSongsPlayed;
+			AddSongCounts( *profile, ss.m_playMode, player.m_pStyle, *steps );
+		}
+	}
+	if( anyFinished )
+		++machine->m_iNumTotalSongsPlayed; // Once per song, even in versus.
+}
+
 /* This data is added to each player profile, and to the machine profile per-player. */
 void AddPlayerStatsToProfile( Profile *pProfile, const StageStats &ss, PlayerNumber pn )
 {
 	ss.AssertValid( pn );
-
-	StyleID sID;
-	sID.FromStyle( ss.m_player[pn].m_pStyle );
-
-	ASSERT( (int) ss.m_vpPlayedSongs.size() == ss.m_player[pn].m_iStepsPlayed );
-	for( int i=0; i<ss.m_player[pn].m_iStepsPlayed; i++ )
-	{
-		Steps *pSteps = ss.m_player[pn].m_vpPossibleSteps[i];
-
-		pProfile->m_iNumSongsPlayedByPlayMode[ss.m_playMode]++;
-		pProfile->m_iNumSongsPlayedByStyle[sID] ++;
-		pProfile->m_iNumSongsPlayedByDifficulty[pSteps->GetDifficulty()] ++;
-
-		int iMeter = clamp( pSteps->GetMeter(), 0, MAX_METER );
-		pProfile->m_iNumSongsPlayedByMeter[iMeter] ++;
-	}
 
 	pProfile->m_iTotalDancePoints += ss.m_player[pn].m_iActualDancePoints;
 
@@ -143,7 +181,7 @@ void AddPlayerStatsToProfile( Profile *pProfile, const StageStats &ss, PlayerNum
 
 	// If you fail in a course, you passed all but the final song.
 	// FIXME: Not true.  If playing with 2 players, one player could have failed earlier.
-	if( !ss.m_player[pn].m_bFailed )
+	if( !ss.m_player[pn].m_bFailed && (GAMESTATE->IsCourseMode() || ss.m_SongCompletion.player[pn]) )
 	{
 		pProfile->m_iNumStagesPassedByPlayMode[ss.m_playMode] ++;
 		pProfile->m_iNumStagesPassedByGrade[ss.m_player[pn].GetGrade()] ++;
@@ -214,7 +252,6 @@ void StatsManager::CommitStatsToProfiles( const StageStats *pSS )
 	int iGameplaySeconds = (int)truncf(pSS->m_fGameplaySeconds);
 
 	pMachineProfile->m_iTotalGameplaySeconds += iGameplaySeconds;
-	pMachineProfile->m_iNumTotalSongsPlayed += pSS->m_vpPlayedSongs.size();
 
 	if( !GAMESTATE->m_bMultiplayer )	// FIXME
 	{
@@ -222,10 +259,7 @@ void StatsManager::CommitStatsToProfiles( const StageStats *pSS )
 		{
 			Profile* pPlayerProfile = PROFILEMAN->GetProfile( pn );
 			if( pPlayerProfile )
-			{
 				pPlayerProfile->m_iTotalGameplaySeconds += iGameplaySeconds;
-				pPlayerProfile->m_iNumTotalSongsPlayed += pSS->m_vpPlayedSongs.size();
-			}
 
 			LOG->Trace("Adding stats to machine profile...");
 			AddPlayerStatsToProfile( pMachineProfile, *pSS, pn );
@@ -237,7 +271,7 @@ void StatsManager::CommitStatsToProfiles( const StageStats *pSS )
 			}
 
 			// No marathons etc for now...
-			if ( g_PadmissEnabled.Get() && pSS->m_playMode == PLAY_MODE_REGULAR )
+			if ( g_PadmissEnabled.Get() && pSS->m_playMode == PLAY_MODE_REGULAR && pSS->m_SongCompletion.player[pn] )
 				SavePadmissScore( pSS, pn );
 		}
 	}
@@ -253,6 +287,8 @@ void StatsManager::CommitStatsToProfiles( const StageStats *pSS )
 
 void StatsManager::SaveUploadFile( const StageStats *pSS )
 {
+	if( !GAMESTATE->IsCourseMode() && pSS->m_SongCompletion.state != StageStats::SongCompletion::Counted )
+		return;
 	// Save recent scores
 	unique_ptr<XNode> xml( new XNode("Stats") );
 	xml->AppendChild( "MachineGuid",  PROFILEMAN->GetMachineProfile()->m_sGuid );
@@ -267,7 +303,7 @@ void StatsManager::SaveUploadFile( const StageStats *pSS )
 	{
 		FOREACH_HumanPlayer( p )
 		{
-			if( pSS->m_player[p].m_HighScore.IsEmpty() )
+			if( pSS->m_player[p].m_HighScore.IsEmpty() || (!GAMESTATE->IsCourseMode() && !pSS->m_SongCompletion.player[p]) )
 				continue;
 			recent->AppendChild( MakeRecentScoreNode( *pSS, GAMESTATE->m_pCurTrail[p], pSS->m_player[p], MultiPlayer_Invalid ) );
 		}
@@ -281,6 +317,9 @@ void StatsManager::SaveUploadFile( const StageStats *pSS )
 			recent->AppendChild( MakeRecentScoreNode( *pSS, GAMESTATE->m_pCurTrail[GAMESTATE->GetMasterPlayerNumber()], pSS->m_multiPlayer[mp], mp ) );
 		}
 	}
+
+	if( !GAMESTATE->IsCourseMode() && recent->ChildrenEmpty() )
+		return;
 
 	RString sDate = DateTime::GetNowDate().GetString();
 	sDate.Replace(":","-");

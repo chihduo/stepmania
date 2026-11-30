@@ -74,8 +74,11 @@ behind a full-screen game, switch to it with **Alt+Tab**.
 
 The selected profile's cumulative totals and score lists come from its current
 in-memory statistics. Individual plays come from `Save/Upload`, filtered to that
-profile. Live playback-speed changes count normally. Watching a replay does not
-create another play. Existing scoring behavior is unchanged.
+profile. A song counts when its chart reaches the end, even if the final grade
+is Failed. Backing out, giving up, skipping a song, or failing out early does
+not add a play or a single-song score to the dashboard. In a course, songs
+already finished still count. Live playback-speed changes count normally;
+watching a replay does not create another play. Existing history is unchanged.
 
 The export includes song titles/artists, difficulty and chart radar information,
 and artwork thumbnails up to 160 pixels on their longest side. Each manual

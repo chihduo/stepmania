@@ -106,6 +106,7 @@ void ScreenGameplayLesson::HandleScreenMessage( const ScreenMessage SM )
 
 			if( bCleared )
 			{
+				StatsManager::RecordCompletedSong( STATSMAN->m_CurStageStats );
 				MESSAGEMAN->Broadcast( Message_LessonCleared );
 				this->HandleScreenMessage( SM_LeaveGameplay );
 

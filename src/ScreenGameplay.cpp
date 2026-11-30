@@ -1188,6 +1188,7 @@ void ScreenGameplay::ReloadCurrentSong()
 
 void ScreenGameplay::LoadNextSong()
 {
+	STATSMAN->m_CurStageStats.m_SongCompletion = {};
 	GAMESTATE->ResetGameplayRate();
 	if(m_PlaybackRateDisplay.IsLoaded())
 		m_PlaybackRateDisplay->PlayCommand("Reset");
@@ -1230,7 +1231,6 @@ void ScreenGameplay::LoadNextSong()
 
 	SetupSong( iPlaySongIndex );
 
-	Song* pSong = GAMESTATE->m_pCurSong;
 	FOREACH_EnabledPlayerInfo( m_vPlayerInfo, pi )
 	{
 		Steps* pSteps = GAMESTATE->m_pCurSteps[ pi->GetStepsAndTrailIndex() ];
@@ -1239,14 +1239,6 @@ void ScreenGameplay::LoadNextSong()
 		ASSERT( GAMESTATE->m_pCurSteps[ pi->GetStepsAndTrailIndex() ] != nullptr );
 		if( pi->m_ptextStepsDescription )
 			pi->m_ptextStepsDescription->SetText( pSteps->GetDescription() );
-
-		/* Increment the play count even if the player fails.  (It's still popular,
-		 * even if the people playing it aren't good at it.) */
-		if( !m_bReplayPlayback && !GAMESTATE->m_bDemonstrationOrJukebox )
-		{
-			if( pi->m_pn != PLAYER_INVALID )
-				PROFILEMAN->IncrementStepsPlayCount( pSong, pSteps, pi->m_pn );
-		}
 
 		if( pi->m_ptextPlayerOptions )
 			pi->m_ptextPlayerOptions->SetText( pi->GetPlayerState()->m_PlayerOptions.GetCurrent().GetString() );
@@ -1917,19 +1909,6 @@ void ScreenGameplay::Update( float fDeltaTime )
 				}
 			}
 
-			// Check for end of song
-			{
-				float fSecondsToStartFadingOutMusic, fSecondsToStartTransitioningOut;
-				GetMusicEndTiming( fSecondsToStartFadingOutMusic, fSecondsToStartTransitioningOut );
-
-				bool bAllReallyFailed = STATSMAN->m_CurStageStats.AllFailed();
-				if( bAllReallyFailed )
-					fSecondsToStartTransitioningOut += BEGIN_FAILED_DELAY;
-
-				if( GAMESTATE->m_Position.m_fMusicSeconds >= fSecondsToStartTransitioningOut && !m_NextSong.IsTransitioning() )
-					this->PostScreenMessage( SM_NotesEnded, 0 );
-			}
-
 			// update 2d dancing characters
 			FOREACH_EnabledPlayerNumberInfo( m_vPlayerInfo, pi )
 			{
@@ -2027,6 +2006,23 @@ void ScreenGameplay::Update( float fDeltaTime )
 					this->PostScreenMessage( SM_NotesEnded, 0 );
 				}
 				return;
+			}
+
+			// Early failure, give-up and skip also send SM_NotesEnded. Only
+			// the normal end of the chart qualifies as a completed play.
+			if( !bAllFailed && !m_NextSong.IsTransitioning() )
+			{
+				float fadeOut, end;
+				GetMusicEndTiming( fadeOut, end );
+				if( STATSMAN->m_CurStageStats.AllFailed() )
+					end += BEGIN_FAILED_DELAY;
+				if( GAMESTATE->m_Position.m_fMusicSeconds >= end )
+				{
+					auto &completion = STATSMAN->m_CurStageStats.m_SongCompletion;
+					if( completion.state == StageStats::SongCompletion::Playing )
+						completion.state = StageStats::SongCompletion::ReachedEnd;
+					this->PostScreenMessage( SM_NotesEnded, 0 );
+				}
 			}
 
 			// Check to see if it's time to play a ScreenGameplay comment
@@ -2839,6 +2835,7 @@ void ScreenGameplay::HandleScreenMessage( const ScreenMessage SM )
 	}
 	else if( SM == SM_NotesEnded )	// received while STATE_DANCING
 	{
+		StatsManager::RecordCompletedSong( STATSMAN->m_CurStageStats );
 		ResetGiveUpTimers(false); // don't allow giveup while the next song is loading
 
 		/* Do this in LoadNextSong, so we don't tween off old attacks until

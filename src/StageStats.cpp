@@ -252,6 +252,8 @@ void StageStats::FinalizeScores( bool bSummary )
 		}
 		else
 		{
+			if( !m_SongCompletion.player[p] )
+				continue; // Keep the evaluation result, but not a partial song in score history.
 			ASSERT( pSteps != nullptr );
 
 			PROFILEMAN->AddStepsScore( pSong, pSteps, p, hs, m_player[p].m_iPersonalHighScoreIndex, m_player[p].m_iMachineHighScoreIndex );
