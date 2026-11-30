@@ -96,7 +96,8 @@ bool DIDevice::Open()
 			}
 			break;
 		case MOUSE:
-			Device->EnumObjects( DIMouse_EnumDevObjectsProc, this, DIDFT_BUTTON | DIDFT_AXIS | DIDFT_ANYINSTANCE );
+			// EnumObjects takes object types. An instance mask can leave the mouse without any axes or buttons.
+			Device->EnumObjects( DIMouse_EnumDevObjectsProc, this, DIDFT_BUTTON | DIDFT_AXIS );
 			break;
 	}
 
@@ -372,7 +373,7 @@ static BOOL CALLBACK DIMouse_EnumDevObjectsProc(LPCDIDEVICEOBJECTINSTANCE dev, L
 	//HRESULT hr;
 
 	input_t in;
-	const int SupportedMask = DIDFT_BUTTON | DIDFT_AXIS | DIDFT_ANYINSTANCE;
+	const int SupportedMask = DIDFT_BUTTON | DIDFT_AXIS;
 	if(!(dev->dwType & SupportedMask))
 		return DIENUM_CONTINUE; // unsupported
 
