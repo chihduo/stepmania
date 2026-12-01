@@ -60,8 +60,8 @@ public:
 		Steps* source = nullptr;
 		float rate = 0;
 		PadChartLimits limits;
-		RString key, summary;
-		bool Matches(float musicRate) const { return rate == musicRate && limits == PadChartLimits::Current(); }
+		RString key, summary, savedPath;
+		bool Matches(float musicRate) const { return rate == musicRate; }
 	} padVersion;
 	bool IsAutogen() const				{ return parent != nullptr || padVersion.source != nullptr; }
 

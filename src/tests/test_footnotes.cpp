@@ -142,7 +142,7 @@ static void CheckPadConversion()
 	assert(out->padVersion.source == source && out->padVersion.rate == 1);
 	assert(first.Matches(1) && out->padVersion.Matches(1));
 	assert(out->padVersion.limits.sustained == 4 && out->padVersion.limits.burst == 6);
-	assert(out->GetDisplayDescription() == "Pad 1.00x - Keyboard" && source->GetDisplayDescription() == "Keyboard");
+	assert(out->GetDisplayDescription() == ssprintf("Pad 1.00x S4 B6 - Keyboard %d", source->GetMeter()) && source->GetDisplayDescription() == "Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
 	assert(out->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6) == source->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6));
 	assert(out->padVersion.summary.find("0 fast beats") != RString::npos);
@@ -166,8 +166,11 @@ static void CheckPadConversion()
 	const RString cache = "Cache/PadCharts/" + first.Key() + ".json";
 	RString saved;
 	assert(GetFileContents(cache, saved));
+	// Older builds left only this verified memoization file.
+	assert(FILEMAN->Remove(out->padVersion.savedPath));
 	PadChartConversion cached;
 	assert(convert(cached, 1) == out && cached.Key() == first.Key());
+	assert(FILEMAN->IsAFile(out->padVersion.savedPath));
 	RageFile broken;
 	assert(broken.Open(cache, RageFile::WRITE));
 	broken.Write("truncated");
@@ -211,17 +214,17 @@ static void CheckPadConversion()
 	auto* burst = Preference<int>::GetPreferenceByName("PadConversionBurstRate");
 	assert(sustained && burst);
 	sustained->Set(2);
-	assert(!defaults.Matches(1) && !normal->padVersion.Matches(1));
+	assert(!defaults.Matches(1) && normal->padVersion.Matches(1));
 	PadChartConversion lowerDensity;
 	Steps* lower = convert(lowerDensity, 1);
 	assert(lowerDensity.Key() != defaults.Key() && lower != normal);
 	burst->Set(3);
-	assert(!lower->padVersion.Matches(1));
+	assert(lower->padVersion.Matches(1) && !lowerDensity.Matches(1));
 	PadChartConversion lowerFrequency;
 	Steps* limited = convert(lowerFrequency, 1);
 	assert(lowerFrequency.Key() != lowerDensity.Key() && limited != lower);
 	assert(limited->padVersion.Matches(1));
-	assert(limited->GetDisplayDescription().find("(2/3)") != RString::npos);
+	assert(limited->GetDisplayDescription().find("S2 B3") != RString::npos);
 	limited->GetNoteData(result);
 	vector<float> presses;
 	FOREACH_NONEMPTY_ROW_ALL_TRACKS(result, row) {
@@ -239,7 +242,55 @@ static void CheckPadConversion()
 	PadChartConversion again;
 	assert(convert(again, 1) == limited);
 	sustained->Set(4); burst->Set(6);
-	assert(normal->padVersion.Matches(1) && !limited->padVersion.Matches(1));
+	assert(normal->padVersion.Matches(1) && limited->padVersion.Matches(1));
+	// A fresh song object has no generated Steps or conversion cache. All three
+	// density settings should reappear from Save with their original identities.
+	StepsID limitedID;
+	limitedID.FromSteps(limited);
+	auto reload = [&](Song& fresh) {
+		fresh.SetSongDir(song.GetSongDir());
+		fresh.m_fMusicLengthSeconds = song.m_fMusicLengthSeconds;
+		fresh.m_SongTiming = song.m_SongTiming;
+		Steps* original = fresh.CreateSteps();
+		original->m_StepsType = source->m_StepsType;
+		original->SetDifficultyAndDescription(source->GetDifficulty(), source->GetDescription());
+		original->SetMeter(source->GetMeter());
+		original->m_Timing = source->m_Timing;
+		original->SetNoteData(jacks);
+		fresh.AddSteps(original);
+		PadChartConversion::RestoreSaved(fresh);
+		return original;
+	};
+	for(const Steps* version : {normal, lower, limited})
+		assert(FILEMAN->Remove("Cache/PadCharts/" + version->padVersion.key + ".json"));
+	Song reopened;
+	Steps* authored = reload(reopened);
+	assert(reopened.GetAllSteps().size() == 4);
+	Steps* restoredLimited = limitedID.ToSteps(&reopened, true);
+	assert(restoredLimited && restoredLimited->padVersion.source == authored);
+	assert(restoredLimited->GetDisplayDescription() == limited->GetDisplayDescription());
+	assert(restoredLimited->padVersion.summary == limited->padVersion.summary);
+	assert(ReplayData::Chart(restoredLimited->GetNoteData()) == ReplayData::Chart(result));
+	PadChartConversion::RestoreSaved(reopened);
+	assert(reopened.GetAllSteps().size() == 4);
+	assert(!PadChartConversion::DeleteSaved(*authored));
+	assert(PadChartConversion::DeleteSaved(*restoredLimited));
+	assert(!PadChartConversion::DeleteSaved(*restoredLimited));
+	assert(!FILEMAN->IsAFile(limited->padVersion.savedPath));
+	assert(limitedID.ToSteps(&reopened, true) == nullptr);
+	assert(restoredLimited->GetDisplayDescription() == limited->GetDisplayDescription()); // stage history
+	Song afterDeletion;
+	reload(afterDeletion);
+	assert(afterDeletion.GetAllSteps().size() == 3 && !limitedID.ToSteps(&afterDeletion, true));
+	assert(FILEMAN->IsAFile(lower->padVersion.savedPath) && FILEMAN->IsAFile(normal->padVersion.savedPath));
+	RageFile damaged;
+	assert(damaged.Open(lower->padVersion.savedPath, RageFile::WRITE));
+	damaged.Write("truncated");
+	damaged.Close();
+	Song partial;
+	reload(partial);
+	assert(partial.GetAllSteps().size() == 2);
+	assert(partial.GetAllSteps().back()->padVersion.key == normal->padVersion.key);
 	song.DeleteSteps(source, false);
 	assert(song.GetStepsByStepsType(StepsType_dance_single).empty());
 }

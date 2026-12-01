@@ -62,7 +62,7 @@ private:
 			player = pn;
 			selected = s;
 			job.reset(new PadChartConversion);
-			job->Begin(*s->padVersion.source, rate);
+			job->Begin(*s->padVersion.source, rate, s->padVersion.limits);
 			if(!status.GetParent()) {
 				status.LoadFromFont(THEME->GetPathF("Common", "Normal"));
 				status.SetXY(SCREEN_CENTER_X, SCREEN_BOTTOM - 32);

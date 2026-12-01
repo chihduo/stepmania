@@ -57,6 +57,7 @@ AutoScreenMessage( SM_BackFromPlayerOptions );
 AutoScreenMessage( SM_ReplayBrowserClosed );
 AutoScreenMessage( SM_FootnotesClosed );
 AutoScreenMessage( SM_ConfirmDeleteSong );
+AutoScreenMessage( SM_ConfirmDeletePad );
 
 static const DeviceInput FOOTNOTES_KEY(DEVICE_KEYBOARD, KEY_Cd);
 static const DeviceInput PAD_KEY(DEVICE_KEYBOARD, KEY_Cp);
@@ -72,6 +73,9 @@ static RageTimer g_ScreenStartedLoadingAt(RageZeroTimer);
 RageTimer g_CanOpenOptionsList(RageZeroTimer);
 
 static LocalizedString PERMANENTLY_DELETE("ScreenSelectMusic", "PermanentlyDelete");
+static LocalizedString DELETE_PAD_PROMPT("ScreenSelectMusic", "DeletePadVersion");
+static LocalizedString DELETE_PAD_HINT("ScreenSelectMusic", "DeletePadHint");
+static LocalizedString DELETE_PAD_FAILED("ScreenSelectMusic", "DeletePadFailed");
 
 REGISTER_SCREEN_CLASS( ScreenSelectMusic );
 void ScreenSelectMusic::Init()
@@ -417,7 +421,9 @@ RString ScreenSelectMusic::GetPadStatus() const
 	if(m_PadJob) return "Preparing pad version...";
 	const Steps* selected = ScreenFootnotes::SelectedSteps();
 	if(selected && selected == m_PadSelection && !m_PadError.empty()) return m_PadError;
-	return selected && selected->padVersion.source ? selected->padVersion.summary : RString();
+	if(!selected || !selected->padVersion.source) return RString();
+	const char* key = INPUTMAPPER->IsMapped(DeviceInput(DEVICE_KEYBOARD, KEY_DEL)) ? "Ctrl+Delete" : "Delete";
+	return selected->padVersion.summary + "   " + ssprintf(DELETE_PAD_HINT.GetValue(), key);
 }
 
 void ScreenSelectMusic::SelectPadSteps(PlayerNumber pn, Steps* steps)
@@ -439,7 +445,8 @@ void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection)
 	m_PadJob.reset(new PadChartConversion);
 	Steps* source = selection->padVersion.source ? selection->padVersion.source : selection;
 	LOG->Trace("Preparing pad version: %s at %.2fx", source->m_pSong->GetDisplayFullTitle().c_str(), GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
-	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
+	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate,
+		selection->padVersion.source ? selection->padVersion.limits : PadChartLimits::Current());
 	MESSAGEMAN->Broadcast("PadVersionChanged");
 }
 
@@ -471,7 +478,8 @@ void ScreenSelectMusic::PollPadConversion()
 		MESSAGEMAN->Broadcast("PadVersionChanged");
 		return;
 	}
-	if(!m_PadJob->Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate)) {
+	if(!m_PadJob->Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate,
+		m_PadSelection->padVersion.source ? m_PadSelection->padVersion.limits : PadChartLimits::Current())) {
 		StartPadConversion(m_PadPlayer, m_PadSelection);
 		return;
 	}
@@ -488,6 +496,31 @@ void ScreenSelectMusic::PollPadConversion()
 		SelectPadSteps(m_PadPlayer, result);
 		SCREENMAN->SystemMessage(result->padVersion.summary);
 	} else MESSAGEMAN->Broadcast("PadVersionChanged");
+}
+
+void ScreenSelectMusic::ConfirmPadDeletion()
+{
+	Steps* target = m_PadAwaitingDeletion;
+	m_PadAwaitingDeletion = nullptr;
+	if(ScreenPrompt::s_LastAnswer != ANSWER_YES || !target || ScreenFootnotes::SelectedSteps() != target ||
+		target->m_pSong != m_MusicWheel.GetSelectedSong()) return;
+	Steps* source = target->padVersion.source;
+	if(!PadChartConversion::DeleteSaved(*target)) {
+		SCREENMAN->SystemMessage(DELETE_PAD_FAILED.GetValue());
+		return;
+	}
+	m_PadSelection = nullptr;
+	m_PadError.clear();
+	m_vpSteps.erase(std::remove(m_vpSteps.begin(), m_vpSteps.end(), target), m_vpSteps.end());
+	vector<PlayerNumber> players;
+	FOREACH_HumanPlayer(pn) {
+		Steps* selected = GAMESTATE->m_pCurSteps[pn];
+		const auto it = std::find(m_vpSteps.begin(), m_vpSteps.end(), selected == target ? source : selected);
+		m_iSelection[pn] = it == m_vpSteps.end() ? 0 : int(it - m_vpSteps.begin());
+		players.push_back(pn);
+	}
+	AfterStepsOrTrailChange(players);
+	MESSAGEMAN->Broadcast("PadVersionChanged");
 }
 
 void ScreenSelectMusic::OpenFootnotes()
@@ -517,6 +550,22 @@ void ScreenSelectMusic::OpenFootnotes()
 
 bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 {
+	if(input.DeviceI == DeviceInput(DEVICE_KEYBOARD, KEY_DEL)) {
+		const bool ctrl = INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LCTRL), &input.InputList) ||
+			INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_RCTRL), &input.InputList);
+		Steps* selected = ScreenFootnotes::SelectedSteps();
+		if(selected && selected->padVersion.source && (ctrl || !INPUTMAPPER->IsMapped(input.DeviceI))) {
+			if(input.type == IET_FIRST_PRESS && !IsTransitioning() && !m_PadJob &&
+				m_SelectionState != SelectionState_Finalized && m_MusicWheel.IsSettled() &&
+				selected->m_pSong == m_MusicWheel.GetSelectedSong()) {
+				m_PadAwaitingDeletion = selected;
+				ScreenPrompt::Prompt(SM_ConfirmDeletePad, ssprintf(DELETE_PAD_PROMPT.GetValue(),
+					selected->GetChartName().c_str(), selected->m_pSong->GetDisplayFullTitle().c_str()), PROMPT_YES_NO);
+			}
+			return true;
+		}
+		if(ctrl) return true;
+	}
 	if(input.DeviceI == PAD_KEY && input.type == IET_FIRST_PRESS && !IsTransitioning()) {
 		const auto down = [&](DeviceButton key) {
 			return INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, key), &input.InputList);
@@ -1382,6 +1431,10 @@ void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 	{
 		CodeDetector::RefreshCacheItems(); // reset for other screens
 	}
+	else if( SM == SM_ConfirmDeletePad )
+	{
+		ConfirmPadDeletion();
+	}
 	else if( SM == SM_ConfirmDeleteSong )
 	{
 		if( ScreenPrompt::s_LastAnswer == ANSWER_YES )
@@ -1885,6 +1938,8 @@ void ScreenSelectMusic::AfterMusicChange()
 		m_MenuTimer->Stall();
 
 	Song* pSong = m_MusicWheel.GetSelectedSong();
+	// Player-profile edits can be mounted after the main song library is loaded.
+	if(pSong) PadChartConversion::RestoreSaved(*pSong);
 	GAMESTATE->m_pCurSong.Set( pSong );
 	if( pSong )
 		GAMESTATE->m_pPreferredSong = pSong;

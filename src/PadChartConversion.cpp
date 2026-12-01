@@ -19,6 +19,57 @@ Preference<int> g_PadBurstRate("PadConversionBurstRate", PadChartLimits().burst)
 RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
 RString CachePath(const RString& key) { return "Cache/PadCharts/" + key + ".json"; }
 
+RString SavedSongDir(const Song& song)
+{
+	return "Save/PadCharts/" + Digest(song.GetSongDir()) + "/";
+}
+
+RString SourcePrefix(const Steps& source)
+{
+	return DifficultyToString(source.GetDifficulty()) + "-" + Digest(source.GetDescription()).Left(20) + "-";
+}
+
+RString Fingerprint(const NoteData& notes, const TimingData& timing)
+{
+	RString sm;
+	NoteDataUtil::GetSMNoteDataString(notes, sm);
+	return ReplayData::Fingerprint(notes, timing) + Digest(sm);
+}
+
+bool ReadRecord(const RString& path, const RString& key, Json::Value& data)
+{
+	RString text;
+	if(!GetFileContents(path, text) || text.size() < 65 || text[64] != '\n') return false;
+	const RString payload = text.substr(65);
+	Json::Reader reader;
+	return text.substr(0,64) == Digest(key + payload) && reader.parse(payload, data) && data.isObject();
+}
+
+bool WriteRecord(const RString& path, const RString& key, const Json::Value& data, bool durable)
+{
+	const RString payload = Json::FastWriter().write(data);
+	const RString text = Digest(key + payload) + "\n" + payload;
+	RString saved;
+	if(durable && FILEMAN->IsAFile(path) && GetFileContents(path, saved) && saved == text) return true;
+	FILEMAN->CreateDir(Dirname(path));
+	RageFile file;
+	if(!file.Open(path, RageFile::WRITE | (durable ? RageFile::SLOW_FLUSH : 0)) ||
+		file.Write(text) != int(text.size()) || file.Flush() == -1) return false;
+	file.Close(); // Safe writes replace the destination on close.
+	return !durable || (GetFileContents(path, saved) && saved == text);
+}
+
+RString RateLabel(float rate)
+{
+	const RString decimal = ssprintf("%.2f", rate);
+	return StringToFloat(decimal) == rate ? decimal : ssprintf("%.9g", rate);
+}
+
+RString SavedFilename(const RString& prefix, const RString& key, float rate, PadChartLimits limits)
+{
+	return prefix + ssprintf("R%s-S%d-B%d-", RateLabel(rate).c_str(), limits.sustained, limits.burst) + key + ".json";
+}
+
 bool IntegerProperty(JSContext* ctx, JSValueConst object, const char* key, int& out)
 {
 	FootnotesValue value(ctx, JS_GetPropertyStr(ctx, object, key));
@@ -34,9 +85,9 @@ PadChartLimits PadChartLimits::Current()
 	return limits;
 }
 
-void PadChartConversion::Begin(Steps& source, float musicRate)
+void PadChartConversion::Begin(Steps& source, float musicRate, PadChartLimits requested)
 {
-	limits = PadChartLimits::Current();
+	limits = requested;
 	Start(source, source.m_StepsType == StepsType_dance_single ? "dance-single" : nullptr,
 		musicRate, source.m_pSong->m_fMusicLengthSeconds);
 }
@@ -72,14 +123,12 @@ bool PadChartConversion::Apply(const vector<Edit>& edits, NoteData& output) cons
 bool PadChartConversion::LoadCache()
 {
 	const RString path = CachePath(key);
-	if(!FILEMAN->IsAFile(path)) return false;
-	RString text;
-	if(!GetFileContents(path, text) || text.size() < 65 || text[64] != '\n') return false;
-	const RString payload = text.substr(65);
-	if(text.substr(0,64) != Digest(key + payload)) return false;
-	Json::Value data;
-	Json::Reader reader;
-	if(!reader.parse(payload, data) || !data.isObject() || !data["edits"].isArray()) return false;
+	return FILEMAN->IsAFile(path) && ReadRecord(path, key, arrangement) && ApplyArrangement(arrangement);
+}
+
+bool PadChartConversion::ApplyArrangement(const Json::Value& data)
+{
+	if(!data.isObject() || !data["edits"].isArray()) return false;
 	for(const char* field : {"total","unchanged","changed","dropped","peakSecond","peakFourSeconds"})
 		if(!data[field].isInt() || data[field].asInt() < 0) return false;
 	total = data["total"].asInt(); unchanged = data["unchanged"].asInt();
@@ -98,9 +147,11 @@ bool PadChartConversion::LoadCache()
 	return true;
 }
 
-void PadChartConversion::SaveCache(const vector<Edit>& edits) const
+void PadChartConversion::SaveCache(const vector<Edit>& edits)
 {
-	Json::Value data, list(Json::arrayValue);
+	arrangement = Json::Value(Json::objectValue);
+	Json::Value& data = arrangement;
+	Json::Value list(Json::arrayValue);
 	for(const auto& e : edits) {
 		Json::Value v(Json::arrayValue);
 		v.append(e.row); v.append(e.from); v.append(e.to); v.append(e.normalize);
@@ -109,20 +160,16 @@ void PadChartConversion::SaveCache(const vector<Edit>& edits) const
 	data["total"]=total; data["unchanged"]=unchanged; data["changed"]=changed; data["dropped"]=dropped;
 	data["peakSecond"] = peakSecond; data["peakFourSeconds"] = peakFourSeconds;
 	data["edits"]=list;
-	const RString payload = Json::FastWriter().write(data);
-	FILEMAN->CreateDir("Cache/PadCharts/");
-	RageFile file;
-	if(file.Open(CachePath(key), RageFile::WRITE)) file.Write(Digest(key + payload) + "\n" + payload);
+	WriteRecord(CachePath(key), key, data, false);
 }
 
 void PadChartConversion::Prepare()
 {
 	// Include keysounds/attacks, split timing, the repair rules and the calibrated
 	// rate. Increment the format tag when native materialization semantics change.
-	RString sm;
-	NoteDataUtil::GetSMNoteDataString(notes, sm);
+	sourceFingerprint = Fingerprint(notes, timing);
 	key = Digest("pad-v3/" + layout + ssprintf("/%.9g/%.9g/%d/%d/", rate, offset, limits.sustained, limits.burst) +
-		Digest(script) + ReplayData::Fingerprint(notes, timing) + Digest(sm));
+		Digest(script) + sourceFingerprint);
 	if(cancel || LoadCache()) return;
 	if(!Open()) return;
 	FootnotesValue options(ctx, JS_NewObject(ctx));
@@ -188,6 +235,77 @@ Steps* PadChartConversion::Publish(Steps& source)
 	if(!Done() || cancel) return nullptr;
 	Join();
 	if(!error.empty()) return nullptr;
+	Json::Value data;
+	data["format"] = 1;
+	data["source"] = sourceFingerprint;
+	data["rate"] = double(rate);
+	data["sustained"] = limits.sustained;
+	data["burst"] = limits.burst;
+	data["arrangement"] = arrangement;
+	const RString path = SavedSongDir(*source.m_pSong) + SavedFilename(SourcePrefix(source), key, rate, limits);
+	if(!WriteRecord(path, key, data, true)) {
+		error = "Could not save the generated chart in Save/PadCharts/.";
+		return nullptr;
+	}
+	return AddToSong(source, path);
+}
+
+void PadChartConversion::RestoreSaved(Song& song)
+{
+	const RString dir = SavedSongDir(song);
+	vector<RString> files;
+	GetDirListing(dir + "*.json", files);
+	if(files.empty()) return;
+	// Adding an edit can reallocate the song's list.
+	const auto singles = song.GetStepsByStepsType(StepsType_dance_single);
+	for(Steps* source : singles) {
+		if(source->padVersion.source) continue;
+		const RString prefix = SourcePrefix(*source);
+		NoteData original;
+		RString fingerprint;
+		for(const RString& file : files) {
+			if(!BeginsWith(file, prefix)) continue;
+			const RString id = GetFileNameWithoutExtension(file).Right(64);
+			if(id.size() != 64 || id.find_first_not_of("0123456789abcdef") != RString::npos) continue;
+			const bool listed = std::any_of(singles.begin(), singles.end(), [&](const Steps* other) {
+				return other->padVersion.source == source && other->padVersion.key == id;
+			});
+			if(listed) continue;
+			Json::Value data;
+			if(!ReadRecord(dir + file, id, data) || !data["format"].isInt() || data["format"].asInt() != 1 ||
+				!data["source"].isString() || !data["rate"].isNumeric() || !data["sustained"].isInt() || !data["burst"].isInt()) continue;
+			PadChartConversion saved;
+			saved.key = id;
+			saved.rate = data["rate"].asFloat();
+			saved.limits.sustained = data["sustained"].asInt();
+			saved.limits.burst = data["burst"].asInt();
+			if(!std::isfinite(saved.rate) || saved.rate <= 0 || saved.limits.sustained < 1 ||
+				saved.limits.sustained > 10 || saved.limits.burst < 1 || saved.limits.burst > 10 ||
+				file != SavedFilename(prefix, id, saved.rate, saved.limits)) continue;
+			if(fingerprint.empty()) {
+				source->GetNoteData(original);
+				fingerprint = Fingerprint(original, *source->GetTimingData());
+			}
+			if(data["source"].asString() != fingerprint) continue;
+			saved.notes = original;
+			if(saved.ApplyArrangement(data["arrangement"])) saved.AddToSong(*source, dir + file);
+		}
+	}
+}
+
+bool PadChartConversion::DeleteSaved(Steps& version)
+{
+	if(!version.padVersion.source) return false;
+	const auto& listed = version.m_pSong->GetStepsByStepsType(StepsType_dance_single);
+	if(std::find(listed.begin(), listed.end(), &version) == listed.end()) return false;
+	const RString& path = version.padVersion.savedPath;
+	if(FILEMAN->DoesFileExist(path) && (!FILEMAN->IsAFile(path) || !FILEMAN->Remove(path))) return false;
+	version.m_pSong->UnlistPadVersion(version);
+	return true;
+}
+
+Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
+{
 	Song& song = *source.m_pSong;
 	for(auto* existing : song.GetStepsByStepsType(StepsType_dance_single))
 		if(existing->padVersion.source == &source && existing->padVersion.key == key) return existing;
@@ -204,14 +322,15 @@ Steps* PadChartConversion::Publish(Steps& source)
 	out->SetMaxBPM(source.GetMaxBPM());
 	out->SetNoteData(notes);
 	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
-	RString name = ssprintf("Pad %.2fx - ",rate) + label;
-	if(!(limits == PadChartLimits())) name += ssprintf(" (%d/%d)", limits.sustained, limits.burst);
-	out->SetChartName(name);
+	const RString sourceName = label.empty() ? DifficultyToString(source.GetDifficulty()) : label;
+	out->SetChartName(ssprintf("Pad %sx S%d B%d - %s %d", RateLabel(rate).c_str(),
+		limits.sustained, limits.burst, sourceName.c_str(), source.GetMeter()));
 	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
 	out->CalculateRadarValues(song.m_fMusicLengthSeconds);
 	out->SetMeter(std::max(1, int(std::lround(out->PredictMeter()))));
 	out->padVersion.source = &source;
 	out->padVersion.key = key;
+	out->padVersion.savedPath = path;
 	out->padVersion.rate = rate;
 	out->padVersion.limits = limits;
 	out->padVersion.summary = ssprintf("Pad %.2fx | 0 fast beats | peak %d presses/1s, %d/4s | %d/%d rows retained (%d changed, %d dropped).",

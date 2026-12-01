@@ -1,5 +1,6 @@
 #include "global.h"
 #include "Song.h"
+#include "PadChartConversion.h"
 #include "Steps.h"
 #include "RageUtil.h"
 #include "RageLog.h"
@@ -468,7 +469,9 @@ bool Song::ReloadFromSongDir( RString sDir )
 	if( !copy.LoadFromSongDir( sDir ) )
 		return false;
 	copy.RemoveAutoGenNotes();
+	auto unlisted = std::move(m_UnlistedPadSteps);
 	*this = copy;
+	m_UnlistedPadSteps = std::move(unlisted);
 
 	/* Go through the steps, first setting their Song pointer to this song
 	 * (instead of the copy used above), and constructing a map to let us
@@ -1454,6 +1457,7 @@ void Song::AddAutoGenNotes()
 		if( stBestMatch != StepsType_Invalid )
 			AutoGen( stMissing, stBestMatch );
 	}
+	PadChartConversion::RestoreSaved(*this);
 }
 
 void Song::AutoGen( StepsType ntTo, StepsType ntFrom )
@@ -1911,6 +1915,15 @@ void Song::AddSteps( Steps* pSteps )
 	{
 		m_UnknownStyleSteps.push_back(pSteps);
 	}
+}
+
+void Song::UnlistPadVersion(Steps& steps)
+{
+	ASSERT(steps.padVersion.source && steps.m_pSong == this);
+	auto& byType = m_vpStepsByType[steps.m_StepsType];
+	m_UnlistedPadSteps.emplace_back(&steps);
+	byType.erase(std::find(byType.begin(), byType.end(), &steps));
+	m_vpSteps.erase(std::find(m_vpSteps.begin(), m_vpSteps.end(), &steps));
 }
 
 void Song::DeleteSteps( const Steps* pSteps, bool bReAutoGen )

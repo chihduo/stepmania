@@ -71,6 +71,7 @@ protected:
 	void AfterMusicChange();
 	void OpenFootnotes();
 	void TogglePadVersion(PlayerNumber pn);
+	void ConfirmPadDeletion();
 	void StartPadConversion(PlayerNumber pn, Steps* selection);
 	void PollPadConversion();
 	void SelectPadSteps(PlayerNumber pn, Steps* steps);
@@ -158,6 +159,7 @@ protected:
 	bool m_bResumeSampleAfterFootnotes = false;
 	std::unique_ptr<PadChartConversion> m_PadJob;
 	Steps* m_PadSelection = nullptr;
+	Steps* m_PadAwaitingDeletion = nullptr;
 	RString m_PadError;
 	PlayerNumber m_PadPlayer = PLAYER_INVALID;
 	bool m_PadSelectChord[NUM_PLAYERS] = {};
