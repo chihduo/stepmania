@@ -90,6 +90,20 @@ The converter keeps the song and beat timings, tries alternative panels, simplif
 
 Changing the rate in Song Options verifies a version for the new rate before gameplay. Changing speed during a stage keeps the chart you started and displays its verified rate. Converted charts are cached locally under `Cache/PadCharts/`. The original simfile stays intact.
 
+## Hear your steps
+
+In **Song Modifiers → Assist**, use Left/Right to highlight a sound and Start
+(Enter on the keyboard) to toggle it. You can select any combination:
+
+- **Clap** sounds when a chart step is due.
+- **Metronome** marks the song’s beat.
+- **Step Click** plays a short, distinct click each time you press a panel or its
+  mapped key, even between arrows. Holding or releasing a panel makes no extra
+  clicks. It is off by default and does not change scoring or require recording.
+
+To compare when you *should* step with when you *did* step, enable both **Clap**
+and **Step Click**. Leave all three unselected for silence from Assist.
+
 ## Record and replay
 
 To record a regular single-player song, set **Save Replays → On** in song options, then play normally. Recording is off by default and supports either P1 or P2, with only one player joined. The **Recording replay** message confirms that a recording is underway.

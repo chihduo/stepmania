@@ -27,6 +27,7 @@ void SongOptions::Init()
 {
 	m_bAssistClap = false;
 	m_bAssistMetronome = false;
+	m_bAssistStepClick = false;
 	m_fMusicRate = 1.0f;
 	m_SpeedfMusicRate = 1.0f;
 	m_fHaste = 0.0f;
@@ -50,6 +51,7 @@ void SongOptions::Approach( const SongOptions& other, float fDeltaSeconds )
 	APPROACH( fHaste );
 	DO_COPY( m_bAssistClap );
 	DO_COPY( m_bAssistMetronome );
+	DO_COPY( m_bAssistStepClick );
 	DO_COPY( m_AutosyncType );
 	DO_COPY( m_SoundEffectType );
 	DO_COPY( m_bStaticBackground );
@@ -105,6 +107,8 @@ void SongOptions::GetMods( vector<RString> &AddTo ) const
 		AddTo.push_back( "Clap" );
 	if( m_bAssistMetronome )
 		AddTo.push_back( "Metronome" );
+	if( m_bAssistStepClick )
+		AddTo.push_back( "StepClick" );
 
 	if( m_bStaticBackground )
 		AddTo.push_back( "StaticBG" );
@@ -178,6 +182,7 @@ bool SongOptions::FromOneModString( const RString &sOneMod, RString &sErrorOut )
 
 	if( sBit == "clap" )				m_bAssistClap = on;
 	else if( sBit == "metronome" )				m_bAssistMetronome = on;
+	else if( sBit == "stepclick" )				m_bAssistStepClick = on;
 	else if( sBit == "autosync" || sBit == "autosyncsong" )	m_AutosyncType = on ? AutosyncType_Song : AutosyncType_Off;
 	else if( sBit == "autosyncmachine" )			m_AutosyncType = on ? AutosyncType_Machine : AutosyncType_Off; 
 	else if( sBit == "autosynctempo" )			m_AutosyncType = on ? AutosyncType_Tempo : AutosyncType_Off;
@@ -202,6 +207,7 @@ bool SongOptions::operator==( const SongOptions &other ) const
 	COMPARE( m_fHaste );
 	COMPARE( m_bAssistClap );
 	COMPARE( m_bAssistMetronome );
+	COMPARE( m_bAssistStepClick );
 	COMPARE( m_AutosyncType );
 	COMPARE( m_SoundEffectType );
 	COMPARE( m_bStaticBackground );
@@ -226,6 +232,7 @@ public:
 	// Broken, SoundEffectType_Speed disables rate mod, other settings have no effect. -Kyz
 	BOOL_INTERFACE(AssistClap, AssistClap);
 	BOOL_INTERFACE(AssistMetronome, AssistMetronome);
+	BOOL_INTERFACE(AssistStepClick, AssistStepClick);
 	BOOL_INTERFACE(StaticBackground, StaticBackground);
 	BOOL_INTERFACE(RandomBGOnly, RandomBGOnly);
 	BOOL_INTERFACE(SaveScore, SaveScore);
@@ -239,6 +246,7 @@ public:
 		//ADD_METHOD(SoundEffectSetting);
 		ADD_METHOD(AssistClap);
 		ADD_METHOD(AssistMetronome);
+		ADD_METHOD(AssistStepClick);
 		ADD_METHOD(StaticBackground);
 		ADD_METHOD(RandomBGOnly);
 		ADD_METHOD(SaveScore);
