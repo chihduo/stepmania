@@ -1,5 +1,6 @@
 #include "global.h"
 #include "FootnotesDancer.h"
+#include "FootnotesLandings.h"
 #include "Quad.h"
 #include "NoteData.h"
 #include "PrefsManager.h"
@@ -173,10 +174,14 @@ struct FootnotesDancer::Session
 		ctx = JS_NewContext(runtime);
 		if(!ctx) { error = "Could not start the Footnotes planner."; return; }
 		JS_SetContextOpaque(ctx, this);
+		Value global(ctx, JS_GetGlobalObject(ctx));
+		if(!RegisterFootnotesLandings(ctx, global.v)) {
+			error = "Could not initialize the Footnotes landing search.";
+			return;
+		}
 		Value loaded(ctx, JS_Eval(ctx, script.data(), script.size(), "Footnotes/dancer.js", JS_EVAL_TYPE_GLOBAL));
 		RString().swap(script);
 		if(!Check(loaded.v) || cancel) return;
-		Value global(ctx, JS_GetGlobalObject(ctx));
 		Value api(ctx, JS_GetPropertyStr(ctx, global.v, "Footnotes"));
 		Value prepare(ctx, JS_GetPropertyStr(ctx, api.v, "prepare"));
 		timing.PrepareLookup();

@@ -29,6 +29,23 @@ await require("esbuild").build({
       build.onResolve({filter: /^three$/}, () => ({path: "three", namespace: "native"}))
       build.onResolve({filter: /^three-core$/}, () => ({path: core}))
       build.onResolve({filter: /^native-renderer$/}, () => ({path: path.join(here, "renderer.js")}))
+      build.onResolve({filter: /^native-landings$/}, () => ({path: path.join(here, "landings.js")}))
+      build.onLoad({filter: /[/\\]parity[/\\]FastStepPlanner\.ts$/}, args => {
+        const source = fs.readFileSync(args.path, "utf8")
+        const hook = "function extendLandings("
+        if (source.split(hook).length !== 2)
+          throw new Error("Review the native landing search against the updated Footnotes planner.")
+        const selectLandings = [
+          'import { extendNativeLandings } from "native-landings"',
+          'const extendLandings = typeof globalThis.footnotesRelaxLandings === "function"',
+          '  ? extendNativeLandings : extendScriptLandings',
+          ''
+        ].join("\n")
+        return {
+          contents: selectLandings + source.replace(hook, "function extendScriptLandings("),
+          loader: "ts", resolveDir: path.dirname(args.path)
+        }
+      })
       build.onLoad({filter: /^three$/, namespace: "native"}, () => ({
         contents: 'export * from "three-core"; export { MeshRenderer as WebGLRenderer } from "native-renderer";',
         resolveDir: here

@@ -63,7 +63,7 @@ On the song wheel, highlight a song. In Dance mode, tap **Up twice** for an easi
 
 By default, the dancer appears centered above the scrolling arrows. Press **L** or click **Show side by side** to put the arrows on the left and the dancer on the right. You can switch layouts while playing or paused. StepMania remembers your choice for the next demo.
 
-The arrows use your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. The dancer’s shoes and pad panels show where each foot lands. When a move exceeds the speed limit, the upper-left corner shows the foot, panel and beat. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
+The arrows use your selected note skin. Hit flashes, judgments and combo mark the demonstrated steps. The dancer’s shoes and pad panels show where each foot lands. Footnotes plans the footwork at your selected music rate, choosing which foot to use and where to land on each panel to reduce the number of fast beats. When a move exceeds the speed limit, the upper-left corner shows the foot, panel and beat. Both views follow the same chart clock through holds, stops and tempo changes. Watching the demo leaves your stage and scores alone.
 
 Dance Single, Dance Double, Pump Single and Pump Double are supported. When two players are joined, the demo follows the difficulty selected by the player who joined first.
 

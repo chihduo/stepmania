@@ -1,6 +1,7 @@
 // Headless checks for the game-facing dancer and the audio chain used by keyed charts.
 #include "global.h"
 #include "FootnotesDancer.h"
+#include "FootnotesLandings.h"
 #include "CommonMetrics.h"
 #include "ThemeManager.h"
 #include "RageFile.h"
@@ -52,6 +53,40 @@ private:
 	int rate, position = 0;
 };
 
+static void CheckFootingPlanner()
+{
+	RString bundle, checks;
+	assert(GetFileContents("/Data/Footnotes/dancer.js", bundle));
+	assert(GetFileContents("/Utils/Footnotes/test-planner.js", checks));
+	JSRuntime* runtime = JS_NewRuntime();
+	JSContext* ctx = JS_NewContext(runtime);
+	auto evaluate = [&](const RString& script, const char* name) {
+		JSValue result = JS_Eval(ctx, script.data(), script.size(), name, JS_EVAL_TYPE_GLOBAL);
+		if(JS_IsException(result)) {
+			JSValue error = JS_GetException(ctx);
+			const char* message = JS_ToCString(ctx, error);
+			fprintf(stderr, "%s: %s\n", name, message ? message : "JavaScript exception");
+			JS_FreeCString(ctx, message);
+			JS_FreeValue(ctx, error);
+			abort();
+		}
+		JS_FreeValue(ctx, result);
+	};
+	evaluate(bundle, "reference dancer.js");
+	evaluate("var referenceFootnotes = Footnotes", "reference");
+	JSValue global = JS_GetGlobalObject(ctx);
+	assert(RegisterFootnotesLandings(ctx, global));
+	JS_FreeValue(ctx, global);
+	evaluate("var nativeCalls = 0, relax = footnotesRelaxLandings;"
+		"globalThis.footnotesRelaxLandings = (...args) => { ++nativeCalls; return relax(...args) }",
+		"count native comparisons");
+	evaluate(bundle, "native dancer.js");
+	evaluate(checks, "test-planner.js");
+	evaluate("if (!nativeCalls) throw Error('Native landing search was never called')", "native coverage");
+	JS_FreeContext(ctx);
+	JS_FreeRuntime(runtime);
+}
+
 int main(int argc, char** argv)
 {
 	assert(argc == 2);
@@ -63,6 +98,8 @@ int main(int argc, char** argv)
 	FILEMAN->Mount("dir", argv[1], "/");
 	const RString root = Dirname(Dirname(Dirname(RString(__FILE__))));
 	FILEMAN->Mount("dir", root + "Data/Footnotes", "/Data/Footnotes/");
+	FILEMAN->Mount("dir", root + "Utils/Footnotes", "/Utils/Footnotes/");
+	CheckFootingPlanner();
 	LOG = new RageLog; LOG->SetLogToDisk(false);
 	MESSAGEMAN = new MessageManager;
 	PREFSMAN = new PrefsManager;

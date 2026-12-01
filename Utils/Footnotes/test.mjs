@@ -10,6 +10,11 @@ function load() {
   return sandbox.Footnotes
 }
 
+test("the dancer changes feet at higher rates to avoid fast steps", () => {
+  const checks = fs.readFileSync(new URL("./test-planner.js", import.meta.url), "utf8")
+  vm.runInNewContext(checks, { Footnotes: load() })
+})
+
 for (const [layout, lanes] of [["dance-single", 4], ["dance-double", 8], ["pump-single", 5], ["pump-double", 10]]) {
   test(layout + " draws its own pad, holds a panel across a stop, and returns home", () => {
     const api = load()
