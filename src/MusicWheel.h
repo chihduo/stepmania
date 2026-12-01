@@ -25,6 +25,7 @@ public:
 
 	bool ChangeSort( SortOrder new_so, bool allowSameSort = false );	// return true if change successful
 	bool NextSort();						// return true if change successful
+	bool PageToNextSong( int direction );
 	void StartRoulette();
 	void StartRandom();
 	bool IsRouletting() const;
@@ -75,6 +76,7 @@ protected:
 	bool WheelItemIsVisible(int n);
 
 	ThemeMetric<float>		ROULETTE_SWITCH_SECONDS;
+	ThemeMetric<float>		PAGE_VIEWPORT_TOP, PAGE_VIEWPORT_BOTTOM;
 	ThemeMetric<int>		ROULETTE_SLOW_DOWN_SWITCHES;
 	ThemeMetric<int>		NUM_SECTION_COLORS;
 	ThemeMetric<RageColor>		SONG_REAL_EXTRA_COLOR;

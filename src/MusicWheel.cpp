@@ -90,6 +90,8 @@ void MusicWheel::Load( RString sType )
 	HIDE_INACTIVE_SECTIONS		.Load(sType,"OnlyShowActiveSection");
 	HIDE_ACTIVE_SECTION_TITLE		.Load(sType,"HideActiveSectionTitle");
 	REMIND_WHEEL_POSITIONS		.Load(sType,"RemindWheelPositions");
+	PAGE_VIEWPORT_TOP.Load(sType, "PageViewportTop");
+	PAGE_VIEWPORT_BOTTOM.Load(sType, "PageViewportBottom");
 	vector<RString> vsModeChoiceNames;
 	split( MODE_MENU_CHOICE_NAMES, ",", vsModeChoiceNames );
 	CHOICE				.Load(sType,CHOICE_NAME,vsModeChoiceNames);
@@ -1190,6 +1192,53 @@ void MusicWheel::UpdateSwitch()
 	}
 }
 
+bool MusicWheel::PageToNextSong( int direction )
+{
+	if( (direction != -1 && direction != 1) || m_WheelState != STATE_SELECTING ||
+		!IsSongSort(GAMESTATE->m_SortOrder) || m_CurWheelItemData.empty() )
+		return false;
+
+	// The drawn actors include scroll buffers and can extend behind menu bars.
+	// Use the theme's row positions, including any scroll already in progress.
+	SetPositions();
+	const int slots = m_WheelBaseItems.size();
+	const float zoom = GetBaseZoomY() * GetZoomY();
+	int first = slots, last = -1;
+	for( int i = 0; i < slots; ++i )
+	{
+		const WheelItemBase *row = m_WheelBaseItems[i];
+		const float y = GetY() + zoom * row->GetDestY();
+		if( row->GetVisible() && row->GetDiffuseAlpha() > 0 &&
+			y >= PAGE_VIEWPORT_TOP && y < PAGE_VIEWPORT_BOTTOM )
+		{
+			first = min(first, i);
+			last = i;
+		}
+	}
+	if( last < first )
+		return false;
+
+	// Stop before coming back around to anything that was already visible.
+	const int unseen = int(m_CurWheelItemData.size()) - (last - first + 1);
+	int distance = (direction > 0 ? last : first) - slots / 2;
+	for( int i = 0; i < unseen; ++i )
+	{
+		distance += direction;
+		int index = m_iSelection + distance;
+		wrap(index, m_CurWheelItemData.size());
+		if( GetCurWheelItemData(index)->m_Type != WheelItemDataType_Song )
+			continue;
+
+		m_Moving = 0;
+		m_TimeBeforeMovingBegins = 0;
+		ChangeMusic(distance);
+		m_fPositionOffsetFromSelection = 0;
+		SetPositions();
+		return true;
+	}
+	return false;
+}
+
 void MusicWheel::ChangeMusic( int iDist )
 {
 	m_iSelection += iDist;
@@ -1207,7 +1256,8 @@ void MusicWheel::ChangeMusic( int iDist )
 		}
 	}
 
-	RebuildWheelItems( iDist );
+	// Paging across a long run of section headings can exceed the actor pool.
+	RebuildWheelItems( abs(iDist) >= NUM_WHEEL_ITEMS ? INT_MAX : iDist );
 
 	m_fPositionOffsetFromSelection += iDist;
 
