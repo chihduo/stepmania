@@ -710,6 +710,7 @@ public:
 	DEFINE_METHOD( GetDescription,	GetDescription() )
 	DEFINE_METHOD( GetChartStyle,	GetChartStyle() )
 	DEFINE_METHOD( GetAuthorCredit, GetCredit() )
+	DEFINE_METHOD( GetPadVersionRate, padVersion.rate )
 	DEFINE_METHOD( GetMeter,	GetMeter() )
 	DEFINE_METHOD( GetFilename,	GetFilename() )
 	DEFINE_METHOD( IsAutogen,	IsAutogen() )
@@ -804,6 +805,7 @@ public:
 		ADD_METHOD( GetDifficulty );
 		ADD_METHOD( GetFilename );
 		ADD_METHOD( GetHash );
+		ADD_METHOD( GetPadVersionRate );
 		ADD_METHOD( GetMeter );
 		ADD_METHOD( HasSignificantTimingChanges );
 		ADD_METHOD( HasAttacks );

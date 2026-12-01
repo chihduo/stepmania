@@ -1,9 +1,9 @@
 import { DancerScene } from "footnotes/gui/dancer/DancerScene"
 import { DancerMotion } from "footnotes/gui/dancer/DancerMotion"
-import { getDancerTiming } from "footnotes/gui/dancer/DancerFootwork"
-import { ParityInternals } from "footnotes/chart/stats/parity/ParityInternals"
-import { DEFAULT_FOOTING_STYLE } from "footnotes/chart/stats/parity/ParityDataTypes"
-import { STAGE_LAYOUTS } from "footnotes/chart/stats/parity/StageLayouts"
+import { planMovement } from "./movementPlanner"
+export { planMovement, checkMovement } from "./movementPlanner"
+export { defaultPadRules, scorePadEdit, mayRemoveMine } from "./padRules"
+export { convertPad } from "./padConverter"
 import { Color } from "three-core"
 import { scene } from "native-renderer"
 import { nativeMount } from "./mount"
@@ -13,16 +13,9 @@ let motion, dancer, meshes, transforms
 
 // StepMania supplies its own timing conversions, including split chart timing.
 export function prepare(input, secondsFromBeat, beatFromSeconds) {
-  const { layout: name, notes, rate, end } = input
-  const layout = STAGE_LAYOUTS[name]
-  if (!layout) throw new Error("This pad layout is unsupported.")
-  if (!notes.length) throw new Error("This chart has no playable footwork.")
-  const chart = { getNotedata: () => notes, getSecondsFromBeat: secondsFromBeat,
-    getBeatFromSeconds: beatFromSeconds, stats: { parity: undefined } }
-  const solver = new ParityInternals(name, DEFAULT_FOOTING_STYLE)
-  chart.stats.parity = solver.compute(notes[0].beat, notes[notes.length-1].beat,
-    notes, getDancerTiming(chart, rate))
-  if (!chart.stats.parity || chart.stats.parity.states.length <= 2)
+  const { rate, end } = input
+  const { chart, layout, parity } = planMovement(input, secondsFromBeat, beatFromSeconds)
+  if (!parity || parity.states.length <= 2)
     throw new Error("Footnotes could not find a two-foot sequence for this chart.")
   motion = new DancerMotion(chart, layout, rate, end)
   dancer = new DancerScene(nativeMount(), () => {})

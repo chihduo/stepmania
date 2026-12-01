@@ -1,0 +1,190 @@
+#include "global.h"
+#include "PadChartConversion.h"
+#include "CryptManager.h"
+#include "NoteDataUtil.h"
+#include "RageFile.h"
+#include "RageFileManager.h"
+#include "RageLog.h"
+#include "RageUtil.h"
+#include "ReplayData.h"
+#include "Song.h"
+#include "Steps.h"
+#include <cmath>
+
+namespace {
+RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
+RString CachePath(const RString& key) { return "Cache/PadCharts/" + key + ".json"; }
+
+bool IntegerProperty(JSContext* ctx, JSValueConst object, const char* key, int& out)
+{
+	FootnotesValue value(ctx, JS_GetPropertyStr(ctx, object, key));
+	return JS_IsNumber(value.v) && JS_ToInt32(ctx, &out, value.v) == 0 && out >= 0;
+}
+}
+
+void PadChartConversion::Begin(Steps& source, float musicRate)
+{
+	Start(source, source.m_StepsType == StepsType_dance_single ? "dance-single" : nullptr,
+		musicRate, source.m_pSong->m_fMusicLengthSeconds);
+}
+
+bool PadChartConversion::Apply(const vector<Edit>& edits, NoteData& output) const
+{
+	output = notes;
+	int lastRow = -1, lastCol = -1;
+	for(const auto& edit : edits) {
+		if(edit.row < 0 || edit.row < lastRow || (edit.row == lastRow && edit.from <= lastCol) ||
+			edit.from < 0 || edit.from >= 4 || edit.to < -1 || edit.to >= 4) return false;
+		const TapNote& n = notes.GetTapNote(edit.from, edit.row);
+		if(n.type == TapNoteType_Empty || (edit.to < 0 && (n.iKeysoundIndex >= 0 || n.type == TapNoteType_Attack)))
+			return false;
+		output.SetTapNote(edit.from, edit.row, TAP_EMPTY);
+		lastRow = edit.row;
+		lastCol = edit.from;
+	}
+	for(const auto& edit : edits) {
+		if(edit.to < 0) continue;
+		if(output.GetTapNote(edit.to, edit.row).type != TapNoteType_Empty) return false;
+		TapNote note = notes.GetTapNote(edit.from, edit.row);
+		if(edit.normalize) {
+			if(note.type == TapNoteType_Lift) note.type = TapNoteType_Tap;
+			else if(note.type == TapNoteType_HoldHead && note.subType == TapNoteSubType_Roll) note.subType = TapNoteSubType_Hold;
+			else return false;
+		}
+		output.SetTapNote(edit.to, edit.row, note);
+	}
+	return true;
+}
+
+bool PadChartConversion::LoadCache()
+{
+	const RString path = CachePath(key);
+	if(!FILEMAN->IsAFile(path)) return false;
+	RString text;
+	if(!GetFileContents(path, text) || text.size() < 65 || text[64] != '\n') return false;
+	const RString payload = text.substr(65);
+	if(text.substr(0,64) != Digest(key + payload)) return false;
+	Json::Value data;
+	Json::Reader reader;
+	if(!reader.parse(payload, data) || !data.isObject() || !data["edits"].isArray()) return false;
+	for(const char* field : {"total","unchanged","changed","dropped"})
+		if(!data[field].isInt() || data[field].asInt() < 0) return false;
+	total = data["total"].asInt(); unchanged = data["unchanged"].asInt();
+	changed = data["changed"].asInt(); dropped = data["dropped"].asInt();
+	if(!total || int64_t(unchanged) + changed + dropped != total) return false;
+	vector<Edit> edits;
+	for(const auto& e : data["edits"]) {
+		if(!e.isArray() || e.size()!=4 || !e[0].isInt() || !e[1].isInt() || !e[2].isInt() || !e[3].isBool()) return false;
+		edits.push_back({e[0].asInt(), e[1].asInt(), e[2].asInt(), e[3].asBool()});
+	}
+	NoteData output;
+	if(!Apply(edits, output)) return false;
+	notes = output;
+	return true;
+}
+
+void PadChartConversion::SaveCache(const vector<Edit>& edits) const
+{
+	Json::Value data, list(Json::arrayValue);
+	for(const auto& e : edits) {
+		Json::Value v(Json::arrayValue);
+		v.append(e.row); v.append(e.from); v.append(e.to); v.append(e.normalize);
+		list.append(v);
+	}
+	data["total"]=total; data["unchanged"]=unchanged; data["changed"]=changed; data["dropped"]=dropped;
+	data["edits"]=list;
+	const RString payload = Json::FastWriter().write(data);
+	FILEMAN->CreateDir("Cache/PadCharts/");
+	RageFile file;
+	if(file.Open(CachePath(key), RageFile::WRITE)) file.Write(Digest(key + payload) + "\n" + payload);
+}
+
+void PadChartConversion::Prepare()
+{
+	// Include keysounds/attacks, split timing, the repair rules and the calibrated
+	// rate. Increment the format tag when native materialization semantics change.
+	RString sm;
+	NoteDataUtil::GetSMNoteDataString(notes, sm);
+	key = Digest("pad-v2/" + layout + ssprintf("/%.9g/%.9g/", rate, offset) +
+		Digest(script) + ReplayData::Fingerprint(notes, timing) + Digest(sm));
+	if(cancel || LoadCache()) return;
+	if(!Open()) return;
+	FootnotesValue result(ctx, Call("convertPad"));
+	if(!Check(result.v) || cancel) return;
+	FootnotesValue stats(ctx, JS_GetPropertyStr(ctx, result.v, "stats"));
+	FootnotesValue assignment(ctx, JS_GetPropertyStr(ctx, result.v, "assignment"));
+	int64_t count = 0;
+	if(JS_GetLength(ctx, assignment.v, &count) || count != int64_t(addresses.size()) ||
+		!IntegerProperty(ctx,stats.v,"total",total) || !IntegerProperty(ctx,stats.v,"kept",unchanged) ||
+		!IntegerProperty(ctx,stats.v,"changed",changed) || !IntegerProperty(ctx,stats.v,"dropped",dropped) ||
+		int64_t(unchanged) + changed + dropped != total || total == 0) {
+		error = "The pad converter returned an incomplete arrangement."; return;
+	}
+	FootnotesValue normalized(ctx, JS_GetPropertyStr(ctx, result.v, "normalized"));
+	int64_t normalizedCount;
+	if(JS_GetLength(ctx, normalized.v, &normalizedCount) || normalizedCount < 0 || normalizedCount > count) {
+		error = "Invalid pad note types."; return;
+	}
+	vector<bool> normalize(addresses.size(), false);
+	for(int64_t i = 0; i < normalizedCount; ++i) {
+		FootnotesValue value(ctx, JS_GetPropertyUint32(ctx, normalized.v, unsigned(i)));
+		int id;
+		if(!JS_IsNumber(value.v) || JS_ToInt32(ctx, &id, value.v) || id < 0 || id >= count || normalize[id]) {
+			error = "Invalid pad note type change."; return;
+		}
+		normalize[id] = true;
+	}
+	vector<Edit> edits;
+	for(size_t i = 0; i < addresses.size(); ++i) {
+		FootnotesValue value(ctx, JS_GetPropertyUint32(ctx, assignment.v, unsigned(i)));
+		int col;
+		if(!JS_IsNumber(value.v) || JS_ToInt32(ctx, &col, value.v)) { error = "Invalid pad assignment."; return; }
+		if(col != addresses[i].col || normalize[i]) edits.push_back({addresses[i].row, addresses[i].col, col, normalize[i]});
+	}
+	NoteData output;
+	if(!Apply(edits, output)) { error = "The pad edits conflict with another chart event."; return; }
+	notes = output;
+	// Re-read the exact NoteData gameplay will receive. This also checks native
+	// note reconstruction and any events that were preserved outside the search.
+	FootnotesValue checked(ctx, Call("checkMovement"));
+	if(!Check(checked.v) || cancel) return;
+	FootnotesValue valid(ctx, JS_GetPropertyStr(ctx, checked.v, "valid"));
+	if(!JS_IsBool(valid.v) || !JS_ToBool(ctx,valid.v)) { error = "The final pad chart failed movement verification."; return; }
+	SaveCache(edits);
+}
+
+Steps* PadChartConversion::Publish(Steps& source)
+{
+	if(!Done() || cancel) return nullptr;
+	Join();
+	if(!error.empty()) return nullptr;
+	Song& song = *source.m_pSong;
+	for(auto* existing : song.GetStepsByStepsType(StepsType_dance_single))
+		if(existing->padVersion.source == &source && existing->padVersion.key == key) return existing;
+	auto* out = song.CreateSteps();
+	out->m_StepsType = StepsType_dance_single;
+	out->m_StepsTypeStr = "dance-single";
+	out->m_Timing = source.m_Timing;
+	out->SetMusicFile(source.GetMusicFile());
+	out->m_Attacks = source.m_Attacks;
+	out->m_sAttackString = source.m_sAttackString;
+	out->SetCredit(source.GetCredit());
+	out->SetDisplayBPM(source.GetDisplayBPM());
+	out->SetMinBPM(source.GetMinBPM());
+	out->SetMaxBPM(source.GetMaxBPM());
+	out->SetNoteData(notes);
+	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
+	const RString name = ssprintf("Pad %.2fx - ",rate) + label;
+	out->SetChartName(name);
+	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
+	out->CalculateRadarValues(song.m_fMusicLengthSeconds);
+	out->SetMeter(std::max(1, int(std::lround(out->PredictMeter()))));
+	out->padVersion.source = &source;
+	out->padVersion.key = key;
+	out->padVersion.rate = rate;
+	out->padVersion.summary = ssprintf("Pad %.2fx | 0 fast beats | %d/%d rows retained (%d changed, %d dropped).",
+		rate,total-dropped,total,changed,dropped);
+	song.AddSteps(out);
+	LOG->Info("%s %s", song.GetDisplayFullTitle().c_str(), out->padVersion.summary.c_str());
+	return out;
+}

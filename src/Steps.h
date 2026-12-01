@@ -54,11 +54,13 @@ public:
 	void Compress() const;
 	void Decompress() const;
 	void Decompress();
-	/** 
-	 * @brief Determine if these steps were created by the autogenerator.
-	 * @return true if they were, false otherwise.
-	 */
-	bool IsAutogen() const				{ return parent != nullptr; }
+	// Populated only on a generated pad arrangement owned by the same song.
+	struct PadVersion {
+		Steps* source = nullptr;
+		float rate = 0;
+		RString key, summary;
+	} padVersion;
+	bool IsAutogen() const				{ return parent != nullptr || padVersion.source != nullptr; }
 
 	/**
 	 * @brief Determine if this set of Steps is an edit.

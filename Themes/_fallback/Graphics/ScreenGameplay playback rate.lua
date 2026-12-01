@@ -19,7 +19,13 @@ return Def.ActorFrame {
 		RateChangedCommand = function(self, param)
 			-- Keep nonstandard rates precise while showing ordinary steps as 1.1x.
 			local rate = string.format("%.3f", param.Rate):gsub("0+$", ""):gsub("%.$", ".0")
-			self:finishtweening():stopeffect():visible(true):settext(rate .. "x")
+			local steps = GAMESTATE:GetCurrentSteps(GAMESTATE:GetMasterPlayerNumber())
+			local verified = steps and steps:GetPadVersionRate() or 0
+			local label = rate .. "x"
+			if verified > 0 and math.abs(verified-param.Rate) > 0.0001 then
+				label = label .. string.format("  (pad verified at %.2fx)", verified)
+			end
+			self:finishtweening():stopeffect():visible(true):settext(label)
 			self:diffuse(JudgmentLineToColor("JudgmentLine_W1"))
 			self:strokecolor(JudgmentLineToStrokeColor("JudgmentLine_W1"))
 			-- Keep the pop and glow on the child, with no fade-out during this song.

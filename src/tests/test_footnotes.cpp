@@ -2,6 +2,9 @@
 #include "global.h"
 #include "FootnotesDancer.h"
 #include "FootnotesLandings.h"
+#include "PadChartConversion.h"
+#include "StepsUtil.h"
+#include "ReplayData.h"
 #include "CommonMetrics.h"
 #include "ThemeManager.h"
 #include "RageFile.h"
@@ -85,6 +88,116 @@ static void CheckFootingPlanner()
 	evaluate("if (!nativeCalls) throw Error('Native landing search was never called')", "native coverage");
 	JS_FreeContext(ctx);
 	JS_FreeRuntime(runtime);
+}
+
+static void CheckPadConversion()
+{
+	Song song;
+	song.SetSongDir("Songs/Test/Keyboard/");
+	song.m_fMusicLengthSeconds = 15;
+	song.m_SongTiming.AddSegment(BPMSegment(0, 160));
+	Steps* source = song.CreateSteps();
+	source->m_StepsType = StepsType_dance_single;
+	source->m_StepsTypeStr = "dance-single";
+	source->SetDifficultyAndDescription(Difficulty_Edit, "Keyboard");
+	source->SetCredit("original author");
+	source->SetMusicFile("keys.ogg");
+	source->m_Timing.AddSegment(BPMSegment(0, 120));
+	source->m_Timing.AddSegment(StopSegment(BeatToNoteRow(4), .5f));
+	source->m_Timing.TidyUpData(false);
+	NoteData notes;
+	notes.SetNumTracks(4);
+	TapNote keyed = TAP_ORIGINAL_LIFT;
+	keyed.iKeysoundIndex = 3;
+	notes.SetTapNote(0, BeatToNoteRow(1), keyed);
+	notes.AddHoldNote(3, BeatToNoteRow(3), BeatToNoteRow(4.5f), TAP_ORIGINAL_ROLL_HEAD);
+	notes.SetTapNote(0, BeatToNoteRow(4), TAP_ORIGINAL_TAP);
+	for(int col : {0,3}) notes.SetTapNote(col, BeatToNoteRow(7), TAP_ORIGINAL_TAP);
+	for(int col : {1,2}) notes.SetTapNote(col, BeatToNoteRow(7.125f), TAP_ORIGINAL_TAP);
+	notes.SetTapNote(2, BeatToNoteRow(9), TAP_ORIGINAL_FAKE);
+	notes.SetTapNote(3, BeatToNoteRow(9), TAP_ORIGINAL_AUTO_KEYSOUND);
+	notes.SetTapNote(0, BeatToNoteRow(12), TAP_ORIGINAL_TAP);
+	source->SetNoteData(notes);
+	song.AddSteps(source);
+
+	auto convert = [&](PadChartConversion& job, float rate) {
+		job.Begin(*source, rate);
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+		while(!job.Done() && std::chrono::steady_clock::now() < deadline)
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		assert(job.Done());
+		Steps* out = job.Publish(*source);
+		if(!out) fprintf(stderr, "Pad conversion failed: %s\n", job.error.c_str());
+		assert(out && job.error.empty());
+		return out;
+	};
+	PadChartConversion cancelled;
+	cancelled.Begin(*source, 1);
+	cancelled.Stop();
+	assert(!cancelled.Publish(*source));
+
+	PadChartConversion first;
+	Steps* out = convert(first, 1);
+	assert(out != source && out->IsAutogen() && !source->IsAutogen());
+	assert(out->padVersion.source == source && out->padVersion.rate == 1);
+	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
+	assert(out->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6) == source->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6));
+	assert(out->padVersion.summary.find("0 fast beats") != RString::npos);
+	NoteData result;
+	out->GetNoteData(result);
+	const TapNote& tap = result.GetTapNote(0, BeatToNoteRow(1));
+	assert(tap.type == TapNoteType_Tap && tap.iKeysoundIndex == 3);
+	const TapNote& hold = result.GetTapNote(3, BeatToNoteRow(3));
+	assert(hold.type == TapNoteType_HoldHead && hold.subType == TapNoteSubType_Hold && hold.iDuration == BeatToNoteRow(1.5f));
+	assert(result.GetTapNote(2, BeatToNoteRow(9)).type == TapNoteType_Fake);
+	assert(result.GetTapNote(3, BeatToNoteRow(9)).type == TapNoteType_AutoKeysound);
+	NoteData unchanged;
+	source->GetNoteData(unchanged);
+	assert(ReplayData::Chart(unchanged) == ReplayData::Chart(notes));
+	assert(unchanged.GetTapNote(0, BeatToNoteRow(1)).iKeysoundIndex == 3);
+	StepsID originalID, padID;
+	originalID.FromSteps(source);
+	padID.FromSteps(out);
+	assert(!(originalID == padID) && padID.ToSteps(&song, true) == out);
+
+	const RString cache = "Cache/PadCharts/" + first.Key() + ".json";
+	RString saved;
+	assert(GetFileContents(cache, saved));
+	PadChartConversion cached;
+	assert(convert(cached, 1) == out && cached.Key() == first.Key());
+	RageFile broken;
+	assert(broken.Open(cache, RageFile::WRITE));
+	broken.Write("truncated");
+	broken.Close();
+	PadChartConversion repaired;
+	assert(convert(repaired, 1) == out);
+	RString restored;
+	assert(GetFileContents(cache, restored) && restored == saved);
+
+	PadChartConversion faster;
+	Steps* atRate = convert(faster, 1.25f);
+	assert(atRate != out && faster.Key() != first.Key() && atRate->padVersion.rate == 1.25f);
+	StepsID rateID; rateID.FromSteps(atRate);
+	assert(!(rateID == padID));
+
+	source->m_Timing.AddSegment(DelaySegment(BeatToNoteRow(5), .4f));
+	PadChartConversion retimed;
+	assert(convert(retimed, 1) != out && retimed.Key() != first.Key());
+	// An already playable source can produce byte-identical notes. Its
+	// recording and the generated version still have separate identities.
+	NoteData easy;
+	easy.SetNumTracks(4);
+	easy.SetTapNote(0, BeatToNoteRow(1), TAP_ORIGINAL_TAP);
+	easy.SetTapNote(3, BeatToNoteRow(4), TAP_ORIGINAL_TAP);
+	source->SetNoteData(easy);
+	PadChartConversion identical;
+	Steps* copy = convert(identical, 1);
+	copy->GetNoteData(result);
+	assert(ReplayData::Chart(easy) == ReplayData::Chart(result));
+	assert(ReplayData::Fingerprint(easy, *source->GetTimingData(), source->padVersion.key) !=
+		ReplayData::Fingerprint(result, *copy->GetTimingData(), copy->padVersion.key));
+	song.DeleteSteps(source, false);
+	assert(song.GetStepsByStepsType(StepsType_dance_single).empty());
 }
 
 int main(int argc, char** argv)
@@ -221,5 +334,6 @@ int main(int argc, char** argv)
 	assert(dancer.Sample(dancer.RestTime()));
 	assert(dancer.Warning().empty());
 	dancer.Close();
+	CheckPadConversion();
 	return 0;
 }

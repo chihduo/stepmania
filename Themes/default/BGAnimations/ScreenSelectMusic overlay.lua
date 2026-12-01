@@ -53,10 +53,36 @@ t[#t+1] = LoadFont("Common Normal") .. {
 			self:settext("")
 			return
 		end
-		local hint = screen:GetFootnotesShortcut() .. "  Dancer demo"
+		local hint = screen:GetFootnotesShortcut() .. "  Dancer demo     " .. screen:GetPadShortcut() .. "  Pad version"
 		if #GAMESTATE:GetEnabledPlayers() == 1 then hint = "F10  Replays     " .. hint end
 		self:settext(hint)
 	end,
+}
+
+t[#t+1] = Def.ActorFrame {
+	InitCommand=function(self) self:xy(SCREEN_RIGHT-12, SCREEN_BOTTOM-69):visible(false) end,
+	OnCommand=function(self) self:queuecommand("RefreshPad") end,
+	PadVersionChangedMessageCommand=function(self) self:queuecommand("RefreshPad") end,
+	CurrentStepsP1ChangedMessageCommand=function(self) self:queuecommand("RefreshPad") end,
+	CurrentStepsP2ChangedMessageCommand=function(self) self:queuecommand("RefreshPad") end,
+	RefreshPadCommand=function(self)
+		local screen = SCREENMAN:GetTopScreen()
+		local status = screen and screen.GetPadStatus and screen:GetPadStatus() or ""
+		self:visible(status ~= "")
+		local label = self:GetChild("Status")
+		label:settext(status)
+		self:GetChild("Background"):zoomto(label:GetZoomedWidth()+16, 23)
+	end,
+	Def.Quad {
+		Name="Background",
+		InitCommand=function(self) self:halign(1):diffuse(color("#162135EE")) end,
+	},
+	LoadFont("Common Normal") .. {
+		Name="Status",
+		InitCommand=function(self)
+			self:x(-8):halign(1):zoom(0.63):maxwidth((SCREEN_WIDTH-42)/0.63)
+		end,
+	},
 }
 
 return t

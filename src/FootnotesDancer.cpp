@@ -1,40 +1,15 @@
 #include "global.h"
 #include "FootnotesDancer.h"
-#include "FootnotesLandings.h"
+#include "FootnotesEngine.h"
 #include "Quad.h"
-#include "NoteData.h"
-#include "PrefsManager.h"
 #include "RageDisplay.h"
 #include "RageMath.h"
-#include "RageThreads.h"
 #include "RageUtil.h"
 #include "ScreenDimensions.h"
 #include "Steps.h"
-#include "TimingData.h"
-#include "../extern/quickjs/quickjs.h"
-#include <atomic>
-#include <thread>
 
 namespace {
-class Value
-{
-public:
-	Value(JSContext* context, JSValue value): ctx(context), v(value) {}
-	~Value() { JS_FreeValue(ctx, v); }
-	Value(const Value&) = delete;
-	Value& operator=(const Value&) = delete;
-	JSContext* ctx;
-	JSValue v;
-};
-
-RString ToString(JSContext* ctx, JSValueConst value)
-{
-	const char* str = JS_ToCString(ctx, value);
-	if(!str) return "";
-	RString result(str);
-	JS_FreeCString(ctx, str);
-	return result;
-}
+using Value = FootnotesValue;
 
 struct Vertex { float x, y, z, nx, ny, nz, r, g, b; };
 struct Mesh {
@@ -54,149 +29,38 @@ template<class T> bool ReadBuffer(JSContext* ctx, JSValueConst buffer, vector<T>
 	return true;
 }
 
-const char* FootnoteType(const TapNote& note)
-{
-	switch(note.type) {
-		case TapNoteType_Tap: case TapNoteType_Attack: return "Tap";
-		case TapNoteType_HoldHead: return note.subType == TapNoteSubType_Roll ? "Roll" : "Hold";
-		case TapNoteType_Lift: return "Lift";
-		case TapNoteType_Mine: return "Mine";
-		default: return nullptr;
-	}
-}
+
 }
 
-struct FootnotesDancer::Session
+struct FootnotesDancer::Session : FootnotesEngine
 {
-	NoteData notes;
-	TimingData timing;
-	RString layout, script, error, warning;
-	float rate = 1, end = 0, offset = 0, rest = 0, firstStep = 0;
-	std::atomic<bool> cancel{false}, complete{false};
-	std::thread worker;
-	JSRuntime* runtime = nullptr;
-	JSContext* ctx = nullptr;
+	using FootnotesEngine::firstStep;
+	using FootnotesEngine::rate;
+	RString warning;
+	float rest = 0;
 	JSValue sample = JS_UNDEFINED;
 	vector<Mesh> meshes;
 	vector<float> transforms;
 	vector<RageSpriteVertex> triangles;
 
-	~Session()
+	~Session() override
 	{
-		cancel = true;
-		Join();
-		if(ctx) { JS_FreeValue(ctx, sample); JS_FreeContext(ctx); }
-		if(runtime) JS_FreeRuntime(runtime);
+		Stop();
+		if(ctx) JS_FreeValue(ctx, sample);
 	}
 
-	void Join()
+	void Prepare() override
 	{
-		if(worker.joinable()) {
-			worker.join();
-			// Move the detached interpreter from the planner thread to the game thread.
-			if(runtime) JS_UpdateStackTop(runtime);
-		}
-	}
-
-	static int Interrupt(JSContext*, void* p) { return static_cast<Session*>(p)->cancel.load(); }
-	static JSValue ConvertTime(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int toBeat)
-	{
-		auto* s = static_cast<Session*>(JS_GetContextOpaque(ctx));
-		double value;
-		if(argc != 1 || JS_ToFloat64(ctx, &value, argv[0])) return JS_EXCEPTION;
-		return JS_NewFloat64(ctx, toBeat ? s->timing.GetBeatFromElapsedTimeNoOffset(float(value) + s->offset)
-			: s->timing.GetElapsedTimeFromBeatNoOffset(float(value)) - s->offset);
-	}
-
-	bool Check(JSValueConst result)
-	{
-		if(!JS_IsException(result)) return true;
-		Value exception(ctx, JS_GetException(ctx));
-		error = ToString(ctx, exception.v);
-		if(error.empty()) error = "Footnotes could not prepare this chart.";
-		return false;
-	}
-
-	JSValue Chart()
-	{
-		JSValue chart = JS_NewObject(ctx);
-		if(JS_IsException(chart)) return chart;
-		JSValue entries = JS_NewArray(ctx);
-		if(JS_IsException(entries) || JS_SetPropertyStr(ctx, chart, "notes", entries) < 0) {
-			JS_FreeValue(ctx, chart);
-			return JS_EXCEPTION;
-		}
-		JS_SetPropertyStr(ctx, chart, "layout", JS_NewString(ctx, layout.c_str()));
-		JS_SetPropertyStr(ctx, chart, "rate", JS_NewFloat64(ctx, rate));
-		JS_SetPropertyStr(ctx, chart, "end", JS_NewFloat64(ctx, end));
-		unsigned count = 0;
-		bool hasSteps = false;
-		FOREACH_NONEMPTY_ROW_ALL_TRACKS(notes, row) {
-			if(cancel) break;
-			if(timing.IsWarpAtRow(row)) continue;
-			const bool fake = timing.IsFakeAtRow(row);
-			const double beat = double(row) / ROWS_PER_BEAT;
-			const float second = timing.GetElapsedTimeFromBeatNoOffset(float(beat)) - offset;
-			for(int col = 0; col < notes.GetNumTracks(); ++col) {
-				const TapNote& n = notes.GetTapNote(col, row);
-				const char* type = FootnoteType(n);
-				if(!type || (fake && n.type != TapNoteType_Mine)) continue;
-				JSValue note = JS_NewObject(ctx);
-				if(JS_IsException(note)) { JS_FreeValue(ctx, chart); return note; }
-				JS_SetPropertyStr(ctx, note, "beat", JS_NewFloat64(ctx, beat));
-				JS_SetPropertyStr(ctx, note, "second", JS_NewFloat64(ctx, second));
-				JS_SetPropertyStr(ctx, note, "col", JS_NewInt32(ctx, col));
-				JS_SetPropertyStr(ctx, note, "type", JS_NewString(ctx, type));
-				if(fake) JS_SetPropertyStr(ctx, note, "fake", JS_TRUE);
-				if(n.type == TapNoteType_HoldHead)
-					JS_SetPropertyStr(ctx, note, "hold", JS_NewFloat64(ctx, double(n.iDuration) / ROWS_PER_BEAT));
-				if(!hasSteps && n.type != TapNoteType_Mine) {
-					firstStep = second;
-					hasSteps = true;
-				}
-				if(JS_SetPropertyUint32(ctx, entries, count++, note) < 0) {
-					JS_FreeValue(ctx, chart);
-					return JS_EXCEPTION;
-				}
-			}
-		}
-		if(!hasSteps) error = "This chart has no playable footwork.";
-		return chart;
-	}
-
-	void Prepare()
-	{
-		runtime = JS_NewRuntime();
-		if(!runtime) { error = "Could not start Footnotes."; return; }
-		JS_SetMemoryLimit(runtime, 384u * 1024 * 1024);
-		JS_SetMaxStackSize(runtime, 512 * 1024);
-		JS_SetInterruptHandler(runtime, Interrupt, this);
-		ctx = JS_NewContext(runtime);
-		if(!ctx) { error = "Could not start the Footnotes planner."; return; }
-		JS_SetContextOpaque(ctx, this);
-		Value global(ctx, JS_GetGlobalObject(ctx));
-		if(!RegisterFootnotesLandings(ctx, global.v)) {
-			error = "Could not initialize the Footnotes landing search.";
-			return;
-		}
-		Value loaded(ctx, JS_Eval(ctx, script.data(), script.size(), "Footnotes/dancer.js", JS_EVAL_TYPE_GLOBAL));
-		RString().swap(script);
-		if(!Check(loaded.v) || cancel) return;
-		Value api(ctx, JS_GetPropertyStr(ctx, global.v, "Footnotes"));
-		Value prepare(ctx, JS_GetPropertyStr(ctx, api.v, "prepare"));
-		timing.PrepareLookup();
-		Value chart(ctx, Chart());
-		if(!Check(chart.v) || !error.empty() || cancel) return;
-		Value toSecond(ctx, JS_NewCFunctionMagic(ctx, ConvertTime, "secondsFromBeat", 1, JS_CFUNC_generic_magic, 0));
-		Value toBeat(ctx, JS_NewCFunctionMagic(ctx, ConvertTime, "beatFromSeconds", 1, JS_CFUNC_generic_magic, 1));
-		JSValueConst args[] = {chart.v, toSecond.v, toBeat.v};
-		Value result(ctx, JS_Call(ctx, prepare.v, JS_UNDEFINED, 3, args));
+		if(!Open()) return;
+		Value result(ctx, Call("prepare"));
 		double restTime;
 		if(!Check(result.v) || cancel) return;
 		if(JS_ToFloat64(ctx, &restTime, result.v) || !std::isfinite(restTime)) {
 			error = "The chart has no complete movement plan."; return;
 		}
 		rest = float(restTime);
+		Value global(ctx, JS_GetGlobalObject(ctx));
+		Value api(ctx, JS_GetPropertyStr(ctx, global.v, "Footnotes"));
 		sample = JS_GetPropertyStr(ctx, api.v, "sample");
 		Value geometry(ctx, JS_GetPropertyStr(ctx, api.v, "geometry"));
 		Value list(ctx, JS_Call(ctx, geometry.v, JS_UNDEFINED, 0, nullptr));
@@ -232,7 +96,7 @@ struct FootnotesDancer::Session
 		if(!ReadBuffer(ctx, buffer.v, transforms) || transforms.size() != meshes.size() * 20) {
 			error = "Could not read the Footnotes pose."; return false;
 		}
-		warning = ToString(ctx, speed.v);
+		warning = FootnotesString(ctx, speed.v);
 		return true;
 	}
 };
@@ -254,30 +118,13 @@ const char* FootnotesDancer::Layout(const Steps& steps)
 void FootnotesDancer::Start(Steps& steps, float rate, float songEnd)
 {
 	m_Session.reset(new Session);
-	auto* s = m_Session.get();
-	const char* layout = Layout(steps);
-	if(!layout || !GetFileContents("Data/Footnotes/dancer.js", s->script)) {
-		s->error = layout ? "The installed Footnotes dancer data is missing." : "This pad layout is unsupported.";
-		s->complete = true;
-		return;
-	}
-	s->layout = layout;
-	s->end = songEnd;
-	s->rate = rate;
-	s->offset = rate * PREFSMAN->m_fGlobalOffsetSeconds;
-	s->timing = *steps.GetTimingData();
-	steps.GetNoteData(s->notes);
-	s->worker = std::thread([s]() {
-		RageThreadRegister thread("Footnotes planner");
-		s->Prepare();
-		s->complete = true;
-	});
+	m_Session->Start(steps, Layout(steps), rate, songEnd);
 }
 
 void FootnotesDancer::Close() { m_Session.reset(); }
 FootnotesDancer::Status FootnotesDancer::Poll()
 {
-	if(!m_Session->complete.load()) return Loading;
+	if(!m_Session->Done()) return Loading;
 	m_Session->Join();
 	return m_Session->error.empty() ? Ready : Failed;
 }
@@ -315,7 +162,7 @@ void FootnotesDancer::Zoom(float factor) { m_Zoom = clamp(m_Zoom * factor, .55f,
 
 void FootnotesDancer::DrawPrimitives()
 {
-	if(!m_NoteFieldMask || !m_Session || !m_Session->complete || m_Session->transforms.empty()) return;
+	if(!m_NoteFieldMask || !m_Session || !m_Session->Done() || m_Session->transforms.empty()) return;
 	auto& s = *m_Session;
 	const float ca = cosf(m_Azimuth), sa = sinf(m_Azimuth);
 	const float ce = cosf(m_Elevation), se = sinf(m_Elevation);

@@ -233,7 +233,7 @@ void ScreenFootnotes::BeginScreen()
 	AddChild(m_Field.get());
 	ApplyLayout();
 	SortByDrawOrder();
-	m_Rate = GAMESTATE->m_SongOptions.GetCurrent().m_fMusicRate;
+	m_Rate = steps->padVersion.source ? steps->padVersion.rate : GAMESTATE->m_SongOptions.GetCurrent().m_fMusicRate;
 	m_Dancer.ResetCamera();
 	m_Dancer.Start(*steps, m_Rate, m_Music.GetLengthSeconds());
 	m_Notice.SetText("Planning the footwork...");

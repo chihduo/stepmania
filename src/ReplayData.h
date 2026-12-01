@@ -25,7 +25,7 @@ public:
 
 	static Json::Value Chart(const NoteData& notes);
 	static void RestoreChart(const Json::Value& chart, int tracks, NoteData& notes);
-	static RString Fingerprint(const NoteData& notes, const TimingData& timing);
+	static RString Fingerprint(const NoteData& notes, const TimingData& timing, const RString& padVersionKey = "");
 	static Json::Value Note(int track, int row, const TapNote& note);
 	static void RestoreNote(const Json::Value& value, TapNote& note);
 	static Json::Value Score(const PlayerStageStats& stats);

@@ -1463,7 +1463,7 @@ void Song::AutoGen( StepsType ntTo, StepsType ntFrom )
 	for( unsigned int j=0; j<m_vpSteps.size(); j++ )
 	{
 		const Steps* pOriginalNotes = m_vpSteps[j];
-		if( pOriginalNotes->m_StepsType == ntFrom )
+		if( pOriginalNotes->m_StepsType == ntFrom && !pOriginalNotes->padVersion.source )
 		{
 			Steps* pNewNotes = new Steps(this);
 			pNewNotes->AutogenFrom( pOriginalNotes, ntTo );
@@ -1922,6 +1922,18 @@ void Song::DeleteSteps( const Steps* pSteps, bool bReAutoGen )
 
 	if( bReAutoGen )
 		RemoveAutoGenNotes();
+
+	// Pad versions belong to their source, including when the editor skips autogen.
+	if( !bReAutoGen ) {
+		auto& singles = m_vpStepsByType[StepsType_dance_single];
+		for( auto it = singles.begin(); it != singles.end(); ) {
+			Steps* version = *it;
+			if( version->padVersion.source != pSteps ) { ++it; continue; }
+			it = singles.erase(it);
+			m_vpSteps.erase(std::find(m_vpSteps.begin(), m_vpSteps.end(), version));
+			delete version;
+		}
+	}
 
 	vector<Steps*> &vpSteps = m_vpStepsByType[pSteps->m_StepsType];
 	for( int j=vpSteps.size()-1; j>=0; j-- )

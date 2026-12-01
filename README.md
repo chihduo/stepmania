@@ -6,7 +6,7 @@ StepMania 6 is a rhythm game for playing and practicing dance charts with a keyb
 
 The default **Chiikawa** interface has cream and pastel menus, character illustrations, and an animated title screen.
 
-[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
+[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Convert a keyboard chart for a pad](#convert-a-keyboard-chart-for-a-pad) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
 
 ![StepMania 6 title menu with the default Chiikawa interface and dancing trio.](Docs/theme-preview/chiikawa/native/title.png)
 
@@ -79,6 +79,16 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | Dancer above arrows (default) | Side by side |
 | --- | --- |
 | ![Springtime paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) | ![The same step paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) |
+
+## Convert a keyboard chart for a pad
+
+On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
+
+Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, how many rhythmic rows survived, and how many changed. A jump counts as one row. The generated edit has its own scores and replays.
+
+The converter keeps the song and beat timings, tries alternative panels, simplifies chords, and thins dense passages when needed. It can turn a lift into a tap or a roll into a hold of the same duration. Before offering a version, StepMania checks that its **Minimal effort** dancer can hit every remaining note, sustain every hold, avoid mines and finish with **zero fast beats** at the selected music rate. If the search cannot meet those conditions, the wheel reports that outcome.
+
+Changing the rate in Song Options verifies a version for the new rate before gameplay. Changing speed during a stage keeps the chart you started and displays its verified rate. Converted charts are cached locally under `Cache/PadCharts/`. The original simfile stays intact.
 
 ## Record and replay
 

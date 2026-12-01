@@ -15,6 +15,9 @@
 #include "TimingData.h"
 #include "GameInput.h"
 #include "OptionsList.h"
+#include <memory>
+
+class PadChartConversion;
 
 enum SelectionState
 {
@@ -46,6 +49,7 @@ public:
 	virtual void StartPlayingMusic() { }
 
 	bool GetGoToOptions() const { return m_bGoToOptions; }
+	RString GetPadStatus() const;
 	MusicWheel *GetMusicWheel() { return &m_MusicWheel; }
 
 	void OpenOptionsList( PlayerNumber pn );
@@ -66,6 +70,10 @@ protected:
 	void SwitchToPreferredDifficulty();
 	void AfterMusicChange();
 	void OpenFootnotes();
+	void TogglePadVersion(PlayerNumber pn);
+	void StartPadConversion(PlayerNumber pn, Steps* selection);
+	void PollPadConversion();
+	void SelectPadSteps(PlayerNumber pn, Steps* steps);
 
 	void CheckBackgroundRequests( bool bForce );	
 	bool DetectCodes( const InputEventPlus &input );
@@ -148,6 +156,11 @@ protected:
 	bool			m_bGoToOptions;
 	RString			m_sSampleMusicToPlay;
 	bool m_bResumeSampleAfterFootnotes = false;
+	std::unique_ptr<PadChartConversion> m_PadJob;
+	Steps* m_PadSelection = nullptr;
+	RString m_PadError;
+	PlayerNumber m_PadPlayer = PLAYER_INVALID;
+	bool m_PadSelectChord[NUM_PLAYERS] = {};
 	TimingData		*m_pSampleMusicTimingData;
 	float			m_fSampleStartSeconds, m_fSampleLengthSeconds;
 	bool			m_bAllowOptionsMenu, m_bAllowOptionsMenuRepeat;

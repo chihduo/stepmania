@@ -2,6 +2,7 @@
 #include "ScreenSelectMusic.h"
 #include "GameplayReplay.h"
 #include "ScreenFootnotes.h"
+#include "PadChartConversion.h"
 #include "ScreenManager.h"
 #include "PrefsManager.h"
 #include "SongManager.h"
@@ -58,6 +59,7 @@ AutoScreenMessage( SM_FootnotesClosed );
 AutoScreenMessage( SM_ConfirmDeleteSong );
 
 static const DeviceInput FOOTNOTES_KEY(DEVICE_KEYBOARD, KEY_Cd);
+static const DeviceInput PAD_KEY(DEVICE_KEYBOARD, KEY_Cp);
 
 static RString g_sCDTitlePath;
 static bool g_bWantFallbackCdTitle;
@@ -406,16 +408,100 @@ void ScreenSelectMusic::Update( float fDeltaTime )
 	ScreenWithMenuElements::Update( fDeltaTime );
 
 	CheckBackgroundRequests( false );
+	PollPadConversion();
 }
 
+
+RString ScreenSelectMusic::GetPadStatus() const
+{
+	if(m_PadJob) return "Preparing pad version...";
+	const Steps* selected = ScreenFootnotes::SelectedSteps();
+	if(selected && selected == m_PadSelection && !m_PadError.empty()) return m_PadError;
+	return selected && selected->padVersion.source ? selected->padVersion.summary : RString();
+}
+
+void ScreenSelectMusic::SelectPadSteps(PlayerNumber pn, Steps* steps)
+{
+	auto it = std::find(m_vpSteps.begin(), m_vpSteps.end(), steps);
+	if(it == m_vpSteps.end()) {
+		m_vpSteps.push_back(steps);
+		m_iSelection[pn] = int(m_vpSteps.size()) - 1;
+	} else m_iSelection[pn] = int(it - m_vpSteps.begin());
+	AfterStepsOrTrailChange({pn});
+	MESSAGEMAN->Broadcast("PadVersionChanged");
+}
+
+void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection)
+{
+	m_PadError.clear();
+	m_PadSelection = selection;
+	m_PadPlayer = pn;
+	m_PadJob.reset(new PadChartConversion);
+	Steps* source = selection->padVersion.source ? selection->padVersion.source : selection;
+	LOG->Trace("Preparing pad version: %s at %.2fx", source->m_pSong->GetDisplayFullTitle().c_str(), GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
+	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
+	MESSAGEMAN->Broadcast("PadVersionChanged");
+}
+
+void ScreenSelectMusic::TogglePadVersion(PlayerNumber pn)
+{
+	if(m_PadJob) {
+		m_PadJob.reset();
+		MESSAGEMAN->Broadcast("PadVersionChanged");
+		return;
+	}
+	if(pn == PLAYER_INVALID || m_SelectionState == SelectionState_Finalized) return;
+	Steps* selected = GAMESTATE->m_pCurSteps[pn];
+	if(!selected || selected->m_pSong != m_MusicWheel.GetSelectedSong() ||
+		selected->m_StepsType != StepsType_dance_single || GAMESTATE->IsCourseMode()) {
+		SCREENMAN->SystemMessage("Choose a Dance Single chart to make a pad version.");
+		return;
+	}
+	if(selected->padVersion.source) SelectPadSteps(pn, selected->padVersion.source);
+	else StartPadConversion(pn, selected);
+}
+
+void ScreenSelectMusic::PollPadConversion()
+{
+	if(!m_PadJob) return;
+	if(m_PadSelection != GAMESTATE->m_pCurSteps[m_PadPlayer] ||
+		!m_MusicWheel.GetSelectedSong() || m_MusicWheel.GetSelectedSong() != GAMESTATE->m_pCurSong ||
+		m_SelectionState == SelectionState_Finalized) {
+		m_PadJob.reset();
+		MESSAGEMAN->Broadcast("PadVersionChanged");
+		return;
+	}
+	if(m_PadJob->Rate() != GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate) {
+		StartPadConversion(m_PadPlayer, m_PadSelection);
+		return;
+	}
+	if(!m_PadJob->Done()) return;
+	Steps* source = m_PadSelection->padVersion.source ? m_PadSelection->padVersion.source : m_PadSelection;
+	Steps* result = m_PadJob->Publish(*source);
+	if(!result) {
+		m_PadError = m_PadJob->error;
+		LOG->Warn("Pad conversion: %s", m_PadError.c_str());
+		SCREENMAN->SystemMessage(m_PadError);
+	}
+	m_PadJob.reset();
+	if(result) {
+		SelectPadSteps(m_PadPlayer, result);
+		SCREENMAN->SystemMessage(result->padVersion.summary);
+	} else MESSAGEMAN->Broadcast("PadVersionChanged");
+}
 
 void ScreenSelectMusic::OpenFootnotes()
 {
 	if(m_SelectionState == SelectionState_Finalized) return;
 
-	const Steps* steps = ScreenFootnotes::SelectedSteps();
+	if(m_PadJob) { SCREENMAN->SystemMessage(GetPadStatus()); return; }
+	Steps* steps = ScreenFootnotes::SelectedSteps();
 	if(!steps || steps->m_pSong != m_MusicWheel.GetSelectedSong()) {
 		SCREENMAN->SystemMessage("Highlight a song and choose a chart to watch the dancer.");
+		return;
+	}
+	if(steps->padVersion.source && steps->padVersion.rate != GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate) {
+		StartPadConversion(GAMESTATE->GetMasterPlayerNumber(), steps);
 		return;
 	}
 	if(!FootnotesDancer::Layout(*steps)) {
@@ -431,6 +517,15 @@ void ScreenSelectMusic::OpenFootnotes()
 
 bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 {
+	if(input.DeviceI == PAD_KEY && input.type == IET_FIRST_PRESS && !IsTransitioning()) {
+		const auto down = [&](DeviceButton key) {
+			return INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, key), &input.InputList);
+		};
+		if((down(KEY_LCTRL) || down(KEY_RCTRL)) && (down(KEY_LSHIFT) || down(KEY_RSHIFT))) {
+			TogglePadVersion(GAMESTATE->GetMasterPlayerNumber());
+			return true;
+		}
+	}
 	if(input.DeviceI == DeviceInput(DEVICE_KEYBOARD, KEY_F10))
 	{
 		if(input.type == IET_FIRST_PRESS && !IsTransitioning())
@@ -482,12 +577,25 @@ bool ScreenSelectMusic::Input( const InputEventPlus &input )
 
 	if( !IsTransitioning() && m_SelectionState != SelectionState_Finalized )
 	{
-		// Leave mapped controls and keyboard chords such as Ctrl+D to their usual handlers.
-		if(input.type == IET_FIRST_PRESS && input.DeviceI == FOOTNOTES_KEY && !input.GameI.IsValid() &&
-			std::none_of(input.InputList.begin(), input.InputList.end(), [](const DeviceInput& key) {
-				return key.device == DEVICE_KEYBOARD && key.bDown && key != FOOTNOTES_KEY;
+		// Leave mapped controls and modified keys to their normal handlers.
+		if((input.DeviceI == PAD_KEY || input.DeviceI == FOOTNOTES_KEY) && input.type == IET_FIRST_PRESS &&
+			!input.GameI.IsValid() && std::none_of(input.InputList.begin(), input.InputList.end(), [&](const DeviceInput& key) {
+				return key.device == DEVICE_KEYBOARD && key.bDown && key != input.DeviceI;
 			})) {
-			OpenFootnotes();
+			if(input.DeviceI == PAD_KEY) TogglePadVersion(GAMESTATE->GetMasterPlayerNumber());
+			else OpenFootnotes();
+			return true;
+		}
+		if(input.pn != PLAYER_INVALID && input.MenuI == GAME_BUTTON_UP && input.type == IET_FIRST_PRESS &&
+			INPUTMAPPER->IsBeingPressed(GAME_BUTTON_SELECT, input.pn)) {
+			m_PadSelectChord[input.pn] = true;
+			m_bAcceptSelectRelease[input.pn] = false;
+			TogglePadVersion(input.pn);
+			return true;
+		}
+		if(input.pn != PLAYER_INVALID && m_PadSelectChord[input.pn] && input.MenuI == GAME_BUTTON_SELECT && input.type == IET_RELEASE) {
+			m_PadSelectChord[input.pn] = false;
+			UpdateSelectButton(input.pn, false);
 			return true;
 		}
 
@@ -1292,6 +1400,7 @@ void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 
 bool ScreenSelectMusic::MenuStart( const InputEventPlus &input )
 {
+	if(m_PadJob) { SCREENMAN->SystemMessage(GetPadStatus()); return true; }
 	if( input.type != IET_FIRST_PRESS )
 		return false;
 
@@ -2112,6 +2221,8 @@ class LunaScreenSelectMusic: public Luna<ScreenSelectMusic>
 {
 public:
 	static int GetGoToOptions( T* p, lua_State *L ) { lua_pushboolean( L, p->GetGoToOptions() ); return 1; }
+	static int GetPadShortcut(T*, lua_State* L) { lua_pushstring(L, INPUTMAPPER->IsMapped(PAD_KEY) ? "Ctrl+Shift+P" : "P"); return 1; }
+	static int GetPadStatus(T* p, lua_State* L) { lua_pushstring(L, p->GetPadStatus()); return 1; }
 	static int GetFootnotesShortcut( T*, lua_State *L ) {
 		lua_pushstring(L, INPUTMAPPER->IsMapped(FOOTNOTES_KEY) ? "Shift+F10" : "D");
 		return 1;
@@ -2141,6 +2252,8 @@ public:
   		ADD_METHOD( GetGoToOptions );
 		ADD_METHOD( GetMusicWheel );
 		ADD_METHOD( GetFootnotesShortcut );
+		ADD_METHOD( GetPadShortcut );
+		ADD_METHOD( GetPadStatus );
 		ADD_METHOD( OpenOptionsList );
 		ADD_METHOD( CanOpenOptionsList );
 	}
