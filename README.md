@@ -49,6 +49,8 @@ Changes affect the **current play only**. Your original settings return when the
 
 On **song selection**, press **Left + Right** to cycle the available sort orders while keeping your highlighted song selected.
 
+Press **Page Down** to select the first song below the visible rows, or **Page Up** for the first song above them. For example, if songs 10–16 are visible, Page Down selects 17 and Page Up selects 9. Each keypress moves once, skipping group headings, Random, and Roulette. The wheel wraps at either end; if every song in the open list is already visible, the selection stays put.
+
 ## Online play statistics
 
 Choose **Upload Statistics** on the title menu to send new play records and banner

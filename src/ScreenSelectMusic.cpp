@@ -591,6 +591,21 @@ bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 		}
 		return true;
 	}
+	// Page Down is normally mapped to MenuRight. Catch both physical keys
+	// before that mapping reaches ordinary scrolling or the sort-code queue.
+	if( input.DeviceI.device == DEVICE_KEYBOARD &&
+		(input.DeviceI.button == KEY_PGUP || input.DeviceI.button == KEY_PGDN) &&
+		CanChangeSong() && IsSongSort(GAMESTATE->m_SortOrder) &&
+		m_MusicWheel.GetWheelState() == STATE_SELECTING && !IsTransitioning() && m_fLockInputSecs <= 0 )
+	{
+		FOREACH_ENUM( PlayerNumber, p )
+			if( (USE_OPTIONS_LIST && m_OptionsList[p].IsOpened()) || (SELECT_MENU_AVAILABLE && m_bSelectIsDown[p]) )
+				return ScreenWithMenuElements::InputShortcut(input);
+
+		if( input.type == IET_FIRST_PRESS )
+			m_MusicWheel.PageToNextSong(input.DeviceI.button == KEY_PGDN ? 1 : -1);
+		return true; // A held key, including its release, is still just one page.
+	}
 	return ScreenWithMenuElements::InputShortcut(input);
 }
 
