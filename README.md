@@ -80,6 +80,20 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | --- | --- |
 | ![Springtime paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) | ![The same step paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) |
 
+## Hear your steps
+
+In **Song Modifiers → Assist**, use Left/Right to highlight a sound and Start
+(Enter on the keyboard) to toggle it. You can select any combination:
+
+- **Clap** sounds when a chart step is due.
+- **Metronome** marks the song’s beat.
+- **Step Click** plays a short, distinct click each time you press a panel or its
+  mapped key, even between arrows. Holding or releasing a panel makes no extra
+  clicks. It is off by default and does not change scoring or require recording.
+
+To compare when you *should* step with when you *did* step, enable both **Clap**
+and **Step Click**. Leave all three unselected for silence from Assist.
+
 ## Record and replay
 
 To record a regular single-player song, set **Save Replays → On** in song options, then play normally. Recording is off by default and supports either P1 or P2, with only one player joined. The **Recording replay** message confirms that a recording is underway.

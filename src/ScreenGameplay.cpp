@@ -2627,6 +2627,17 @@ bool ScreenGameplay::Input( const InputEventPlus &input )
 		return false;
 	}
 
+	// Only the live input path gets a click; Player::Step is also called for
+	// autoplay and simulated hold steps. No note or judgment is required here.
+	auto step = [&]( Player* player )
+	{
+		if( !bRelease && m_DancingState == STATE_DANCING &&
+			!GAMESTATE->m_bDemonstrationOrJukebox && !GAMESTATE->m_bLoadingNextSong &&
+			!m_Cancel.IsTransitioning() )
+			m_GameplayAssist.PlayStepClick();
+		player->Step( iCol, -1, input.DeviceI.ts, false, bRelease );
+	};
+
 	if( GAMESTATE->m_bMultiplayer )
 	{
 		if( input.mp != MultiPlayer_Invalid  &&  GAMESTATE->IsMultiPlayerEnabled(input.mp)  &&  iCol != -1 )
@@ -2634,7 +2645,7 @@ bool ScreenGameplay::Input( const InputEventPlus &input )
 			for (PlayerInfo const &pi : m_vPlayerInfo)
 			{
 				if( input.mp == pi.m_mp )
-					pi.m_pPlayer->Step( iCol, -1, input.DeviceI.ts, false, bRelease );
+					step( pi.m_pPlayer );
 			}
 			return true;
 		}
@@ -2659,7 +2670,7 @@ bool ScreenGameplay::Input( const InputEventPlus &input )
 					return false;
 				case GameButtonType_Step:
 					if( iCol != -1 )
-						pi.m_pPlayer->Step( iCol, -1, input.DeviceI.ts, false, bRelease );
+						step( pi.m_pPlayer );
 					return true;
 				}
 			}
