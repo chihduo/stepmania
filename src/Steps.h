@@ -86,6 +86,7 @@ public:
 	 * @return the description used for this edit.
 	 */
 	RString GetDescription() const			{ return Real()->m_sDescription; }
+	RString GetDisplayDescription() const		{ return padVersion.source ? GetChartName() : GetDescription(); }
 	/**
 	 * @brief Retrieve the ChartStyle used for this chart.
 	 * @return the description used for this chart.

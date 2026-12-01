@@ -140,6 +140,7 @@ static void CheckPadConversion()
 	Steps* out = convert(first, 1);
 	assert(out != source && out->IsAutogen() && !source->IsAutogen());
 	assert(out->padVersion.source == source && out->padVersion.rate == 1);
+	assert(out->GetDisplayDescription() == "Pad 1.00x - Keyboard" && source->GetDisplayDescription() == "Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
 	assert(out->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6) == source->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6));
 	assert(out->padVersion.summary.find("0 fast beats") != RString::npos);

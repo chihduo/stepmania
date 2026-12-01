@@ -213,7 +213,7 @@ void ScreenFootnotes::BeginScreen()
 	m_Title.SetText(GAMESTATE->m_pCurSong->GetDisplayFullTitle());
 	const RString difficulty = CustomDifficultyToLocalizedString(StepsToCustomDifficulty(steps));
 	m_Chart.SetText(ssprintf("Footnotes   /   %s   /   %s %d", FootnotesDancer::Layout(*steps), difficulty.c_str(), steps->GetMeter())
-		+ (steps->GetDifficulty() == Difficulty_Edit ? "   " + steps->GetDescription() : ""));
+		+ (steps->GetDifficulty() == Difficulty_Edit ? "   " + steps->GetDisplayDescription() : ""));
 	if(!LoadChartAudio(*steps, m_Music)) { Fail("Could not open the music for this chart."); return; }
 	const PlayerNumber pn = GAMESTATE->GetMasterPlayerNumber();
 	m_WheelStyle = GAMESTATE->GetCurrentStyle(pn);
