@@ -1,5 +1,9 @@
 #include "global.h"
 #include "ScreenSplash.h"
+#include "BitmapText.h"
+#include "RageLog.h"
+#include "ScreenDimensions.h"
+#include "ThemeManager.h"
 #include "GameState.h"
 #include "PadChartConversion.h"
 #include "ScreenManager.h"
@@ -33,6 +37,7 @@ public:
 		GAMESTATE->m_pCurSteps[player].Set(result);
 		CheckSelected();
 		if(!job) {
+			status.SetVisible(false);
 			if(deferredPrepare) ScreenSplash::HandleScreenMessage(SM_DoneFadingIn);
 			if(deferredAdvance) StartTransitioningScreen(SM_GoToNextScreen);
 		}
@@ -58,10 +63,25 @@ private:
 			selected = s;
 			job.reset(new PadChartConversion);
 			job->Begin(*s->padVersion.source, rate);
-			SCREENMAN->SystemMessage(ssprintf("Verifying pad version at %.2fx...", rate));
+			if(!status.GetParent()) {
+				status.LoadFromFont(THEME->GetPathF("Common", "Normal"));
+				status.SetXY(SCREEN_CENTER_X, SCREEN_BOTTOM - 32);
+				status.SetZoom(.78f);
+				status.SetMaxWidth((SCREEN_WIDTH - 32) / .78f);
+				status.SetStrokeColor(RageColor(0, 0, 0, 1));
+				status.SetShadowLength(2);
+				status.SetDrawOrder(1000);
+				AddChild(&status);
+				SortByDrawOrder();
+			}
+			const RString message = ssprintf("Verifying pad version at %.2fx...", rate);
+			status.SetText(message + "   Back to cancel");
+			status.SetVisible(true);
+			LOG->Info("%s", message.c_str());
 			break;
 		}
 	}
+	BitmapText status;
 	PlayerNumber player = PLAYER_INVALID;
 	Steps* selected = nullptr;
 	std::unique_ptr<PadChartConversion> job;
