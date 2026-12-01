@@ -12,6 +12,7 @@ The default **Chiikawa** interface has cream and pastel menus, character illustr
 
 ## Features
 
+- **Practice keyboard charts on a pad.** Set limits on how often you have to step, save different versions of a chart, and watch the 3D dancer demonstrate the footwork.
 - **Adjust the tempo while playing.** Slow down a difficult passage or speed up a familiar chart while notes, music, and standard song videos stay synchronized.
 - **Record and review a performance.** Watch single-player recordings with their original judgments, score, combo, life history, and speed changes.
 - **Publish your play statistics.** Upload records and banner thumbnails from the title menu to a GitHub Pages dashboard.
@@ -90,11 +91,23 @@ Once the pad version is selected, press **Enter** to play or **D** to watch the 
 
 The converter keeps the song and beat timings, tries alternative panels, simplifies chords, and thins dense passages when needed. It can turn a lift into a tap or a roll into a hold of the same duration. Before offering a version, StepMania checks that its **Minimal effort** dancer can hit every remaining note, sustain every hold, avoid mines and finish with **zero fast beats** at the selected music rate. If the search cannot meet those conditions, the wheel reports that outcome.
 
+### Adjust density and music rate
+
 Under **Options → Advanced Options**, **Pad sustained presses/sec** defaults to **4** and **Pad burst presses/sec** defaults to **6**. With these settings, every rolling four-second interval contains at most 16 panel presses, and every one-second interval contains at most 6. Consecutive step rows are at least 167 ms apart (rounded), and the same foot or panel gets at least 250 ms before its next strike. A hold counts once when it starts. Both settings accept whole numbers from 1 to 10. Lower either setting for a gentler chart.
 
-Generated charts are saved automatically under `Save/PadCharts/` and appear as **Edit** charts on the song wheel the next time you start StepMania. For example, **Pad 1.00x S4 B6 - KB Edit 13** comes from **KB Edit 13** at **1.00×**, with a sustained limit of **4** and a burst limit of **6**. Set different limits and press **P** on the source to add another version. Each saved chart keeps its own limits when selected. If you choose a different music rate before gameplay, StepMania prepares a version for that rate using the selected chart’s limits.
+**Song Modifiers → Rate** sets the playback speed before a song. If this screen is hidden, set **Options → Display Options → UI Options → Show Song Options** to **Show** from the title menu. After selecting your chart, press **Start** (**Enter** on the keyboard) again at the options prompt, then finish **Select Modifiers** to reach **Song Modifiers**.
 
-To remove a version, highlight its **Edit** on the song wheel, press **Ctrl+Delete**, and confirm the chart name. **Delete** by itself also works when it is free of game bindings. Scores and replay recordings keep their chart identity. For conversions made by older builds, select the source and press **P** once with the original rate and limits to save the cached version.
+At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arrive 200 ms apart. The converter may keep fewer steps at the faster rate to meet the same limits.
+
+### Keep or delete a version
+
+StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. In `Pad 1.00x S4 B6 - KB Edit 13`, `1.00x` is the verified music rate, `S4` and `B6` are the sustained and burst limits, and `KB Edit 13` identifies the source chart and its meter.
+
+To keep another version with different limits, change them in **Advanced Options** and press **P** on the source chart again. If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
+
+To remove a version, highlight its **Edit** on the song wheel, press **Ctrl+Delete**, and confirm the chart name. The wheel returns to the source chart and keeps the other versions. **Delete** by itself also works when it is free of game bindings. Scores and replay recordings keep their chart identity.
+
+For conversions made by older builds, select the source and press **P** once with the original rate and limits to save the cached version.
 
 ## Hear your steps
 
@@ -112,7 +125,7 @@ and **Step Click**. Leave all three unselected for silence from Assist.
 
 ## Record and replay
 
-To record a regular single-player song, set **Save Replays → On** in song options, then play normally. Recording is off by default and supports either P1 or P2, with only one player joined. The **Recording replay** message confirms that a recording is underway.
+To record a regular single-player song, set **Save Replays → On** in **Song Modifiers**, then play normally. Recording is off by default and supports either P1 or P2, with only one player joined. The **Recording replay** message confirms that a recording is underway.
 
 - On the **results screen**, press **F10** to watch the play you just recorded.
 - On **song selection**, highlight the same song and chart, then press **F10** to browse recordings. Use Up/Down to choose one and Enter/Start to watch.
@@ -147,9 +160,9 @@ Use **Options → Theme Options → Fancy UI Background** to enable or disable t
 
 ## Update a portable installation
 
-Close the game and back up your installation. Extract the new package into a separate folder, then copy **`Program/`**, **`Scripts/`**, **`Themes/`**, and **`BackgroundEffects/`** into your existing game folder, replacing matching files. Also copy **`Data/Defaults.ini`**. Updating **`Docs/`** is optional.
+Close the game and back up your installation. Extract the new package into a separate folder, then copy **`Program/`**, **`Scripts/`**, **`Themes/`**, and **`BackgroundEffects/`** into your existing game folder, replacing matching files. Copy **`Data/Defaults.ini`** for the default settings and **`Data/Footnotes/`** for the dancer and chart converter. Updating **`Docs/`** is optional.
 
-Keep **`Save/`**, **`Songs/`**, **`Screenshots/`**, **`Logs/`**, and **`Portable.ini`**, along with any other personal content. `Save/` holds settings, profiles, play history, and recordings. Back up custom theme or script edits before replacing files. Archive any logs you want to retain, since normal startup rewrites the standard log files.
+Keep **`Save/`**, **`Songs/`**, **`Screenshots/`**, **`Logs/`**, and **`Portable.ini`**, along with any other personal content. `Save/` holds settings, profiles, play history, recordings, and your generated pad charts. Back up custom theme or script edits before replacing files. Archive any logs you want to retain, since normal startup rewrites the standard log files.
 
 ## Build from source
 
