@@ -140,6 +140,8 @@ static void CheckPadConversion()
 	Steps* out = convert(first, 1);
 	assert(out != source && out->IsAutogen() && !source->IsAutogen());
 	assert(out->padVersion.source == source && out->padVersion.rate == 1);
+	assert(first.Matches(1) && out->padVersion.Matches(1));
+	assert(out->padVersion.limits.sustained == 4 && out->padVersion.limits.burst == 6);
 	assert(out->GetDisplayDescription() == "Pad 1.00x - Keyboard" && source->GetDisplayDescription() == "Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
 	assert(out->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6) == source->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6));
@@ -197,6 +199,47 @@ static void CheckPadConversion()
 	assert(ReplayData::Chart(easy) == ReplayData::Chart(result));
 	assert(ReplayData::Fingerprint(easy, *source->GetTimingData(), source->padVersion.key) !=
 		ReplayData::Fingerprint(result, *copy->GetTimingData(), copy->padVersion.key));
+	// Rapid same-panel taps have almost no foot travel. Changing either cap
+	// must reverify them at the same music rate and select a different cache key.
+	NoteData jacks;
+	jacks.SetNumTracks(4);
+	for(int i=0; i<64; ++i) jacks.SetTapNote(0, BeatToNoteRow(32) + 6*i, TAP_ORIGINAL_TAP);
+	source->SetNoteData(jacks);
+	PadChartConversion defaults;
+	Steps* normal = convert(defaults, 1);
+	auto* sustained = Preference<int>::GetPreferenceByName("PadConversionSustainedRate");
+	auto* burst = Preference<int>::GetPreferenceByName("PadConversionBurstRate");
+	assert(sustained && burst);
+	sustained->Set(2);
+	assert(!defaults.Matches(1) && !normal->padVersion.Matches(1));
+	PadChartConversion lowerDensity;
+	Steps* lower = convert(lowerDensity, 1);
+	assert(lowerDensity.Key() != defaults.Key() && lower != normal);
+	burst->Set(3);
+	assert(!lower->padVersion.Matches(1));
+	PadChartConversion lowerFrequency;
+	Steps* limited = convert(lowerFrequency, 1);
+	assert(lowerFrequency.Key() != lowerDensity.Key() && limited != lower);
+	assert(limited->padVersion.Matches(1));
+	assert(limited->GetDisplayDescription().find("(2/3)") != RString::npos);
+	limited->GetNoteData(result);
+	vector<float> presses;
+	FOREACH_NONEMPTY_ROW_ALL_TRACKS(result, row) {
+		const float second = limited->GetTimingData()->GetElapsedTimeFromBeatNoOffset(NoteRowToBeat(row));
+		if(!presses.empty()) assert(second - presses.back() >= 1.f/3 - .00001f);
+		for(int col=0; col<4; ++col) if(result.GetTapNote(col,row).type == TapNoteType_Tap) presses.push_back(second);
+	}
+	assert(presses.size() > 1 && presses.size() < 64);
+	for(float t : presses) {
+		const auto inWindow = [&](float w) {
+			return std::count_if(presses.begin(), presses.end(), [&](float s) { return s <= t && t-s < w-.00001f; });
+		};
+		assert(inWindow(1) <= 3 && inWindow(4) <= 8);
+	}
+	PadChartConversion again;
+	assert(convert(again, 1) == limited);
+	sustained->Set(4); burst->Set(6);
+	assert(normal->padVersion.Matches(1) && !limited->padVersion.Matches(1));
 	song.DeleteSteps(source, false);
 	assert(song.GetStepsByStepsType(StepsType_dance_single).empty());
 }

@@ -19,6 +19,7 @@ list(APPEND SMDATA_SCREEN_GAMEPLAY_HPP
             "FootnotesDancer.h"
             "FootnotesEngine.h"
             "PadChartConversion.h"
+            "PadChartLimits.h"
             "FootnotesLandings.h"
             "FootnotesNoteField.h"
             "ScreenFootnotes.h"

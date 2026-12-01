@@ -471,7 +471,7 @@ void ScreenSelectMusic::PollPadConversion()
 		MESSAGEMAN->Broadcast("PadVersionChanged");
 		return;
 	}
-	if(m_PadJob->Rate() != GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate) {
+	if(!m_PadJob->Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate)) {
 		StartPadConversion(m_PadPlayer, m_PadSelection);
 		return;
 	}
@@ -500,7 +500,7 @@ void ScreenSelectMusic::OpenFootnotes()
 		SCREENMAN->SystemMessage("Highlight a song and choose a chart to watch the dancer.");
 		return;
 	}
-	if(steps->padVersion.source && steps->padVersion.rate != GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate) {
+	if(steps->padVersion.source && !steps->padVersion.Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate)) {
 		StartPadConversion(GAMESTATE->GetMasterPlayerNumber(), steps);
 		return;
 	}

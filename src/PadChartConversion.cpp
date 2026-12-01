@@ -2,6 +2,7 @@
 #include "PadChartConversion.h"
 #include "CryptManager.h"
 #include "NoteDataUtil.h"
+#include "PrefsManager.h"
 #include "RageFile.h"
 #include "RageFileManager.h"
 #include "RageLog.h"
@@ -12,6 +13,9 @@
 #include <cmath>
 
 namespace {
+Preference<int> g_PadSustainedRate("PadConversionSustainedRate", PadChartLimits().sustained);
+Preference<int> g_PadBurstRate("PadConversionBurstRate", PadChartLimits().burst);
+
 RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
 RString CachePath(const RString& key) { return "Cache/PadCharts/" + key + ".json"; }
 
@@ -22,8 +26,17 @@ bool IntegerProperty(JSContext* ctx, JSValueConst object, const char* key, int& 
 }
 }
 
+PadChartLimits PadChartLimits::Current()
+{
+	PadChartLimits limits;
+	limits.sustained = std::max(1, std::min(10, g_PadSustainedRate.Get()));
+	limits.burst = std::max(1, std::min(10, g_PadBurstRate.Get()));
+	return limits;
+}
+
 void PadChartConversion::Begin(Steps& source, float musicRate)
 {
+	limits = PadChartLimits::Current();
 	Start(source, source.m_StepsType == StepsType_dance_single ? "dance-single" : nullptr,
 		musicRate, source.m_pSong->m_fMusicLengthSeconds);
 }
@@ -67,10 +80,12 @@ bool PadChartConversion::LoadCache()
 	Json::Value data;
 	Json::Reader reader;
 	if(!reader.parse(payload, data) || !data.isObject() || !data["edits"].isArray()) return false;
-	for(const char* field : {"total","unchanged","changed","dropped"})
+	for(const char* field : {"total","unchanged","changed","dropped","peakSecond","peakFourSeconds"})
 		if(!data[field].isInt() || data[field].asInt() < 0) return false;
 	total = data["total"].asInt(); unchanged = data["unchanged"].asInt();
 	changed = data["changed"].asInt(); dropped = data["dropped"].asInt();
+	peakSecond = data["peakSecond"].asInt(); peakFourSeconds = data["peakFourSeconds"].asInt();
+	if(!limits.AllowsPeaks(peakSecond, peakFourSeconds)) return false;
 	if(!total || int64_t(unchanged) + changed + dropped != total) return false;
 	vector<Edit> edits;
 	for(const auto& e : data["edits"]) {
@@ -92,6 +107,7 @@ void PadChartConversion::SaveCache(const vector<Edit>& edits) const
 		list.append(v);
 	}
 	data["total"]=total; data["unchanged"]=unchanged; data["changed"]=changed; data["dropped"]=dropped;
+	data["peakSecond"] = peakSecond; data["peakFourSeconds"] = peakFourSeconds;
 	data["edits"]=list;
 	const RString payload = Json::FastWriter().write(data);
 	FILEMAN->CreateDir("Cache/PadCharts/");
@@ -105,11 +121,19 @@ void PadChartConversion::Prepare()
 	// rate. Increment the format tag when native materialization semantics change.
 	RString sm;
 	NoteDataUtil::GetSMNoteDataString(notes, sm);
-	key = Digest("pad-v2/" + layout + ssprintf("/%.9g/%.9g/", rate, offset) +
+	key = Digest("pad-v3/" + layout + ssprintf("/%.9g/%.9g/%d/%d/", rate, offset, limits.sustained, limits.burst) +
 		Digest(script) + ReplayData::Fingerprint(notes, timing) + Digest(sm));
 	if(cancel || LoadCache()) return;
 	if(!Open()) return;
-	FootnotesValue result(ctx, Call("convertPad"));
+	FootnotesValue options(ctx, JS_NewObject(ctx));
+	FootnotesValue bounds(ctx, JS_NewObject(ctx));
+	if(!Check(options.v) || !Check(bounds.v) ||
+		JS_SetPropertyStr(ctx, bounds.v, "sustained", JS_NewInt32(ctx, limits.sustained)) < 0 ||
+		JS_SetPropertyStr(ctx, bounds.v, "burst", JS_NewInt32(ctx, limits.burst)) < 0 ||
+		JS_SetPropertyStr(ctx, options.v, "limits", JS_DupValue(ctx, bounds.v)) < 0) {
+		error = "Could not initialize the pad press limits."; return;
+	}
+	FootnotesValue result(ctx, Call("convertPad", options.v));
 	if(!Check(result.v) || cancel) return;
 	FootnotesValue stats(ctx, JS_GetPropertyStr(ctx, result.v, "stats"));
 	FootnotesValue assignment(ctx, JS_GetPropertyStr(ctx, result.v, "assignment"));
@@ -146,10 +170,16 @@ void PadChartConversion::Prepare()
 	notes = output;
 	// Re-read the exact NoteData gameplay will receive. This also checks native
 	// note reconstruction and any events that were preserved outside the search.
-	FootnotesValue checked(ctx, Call("checkMovement"));
+	FootnotesValue checked(ctx, Call("checkPadChart", options.v));
 	if(!Check(checked.v) || cancel) return;
 	FootnotesValue valid(ctx, JS_GetPropertyStr(ctx, checked.v, "valid"));
-	if(!JS_IsBool(valid.v) || !JS_ToBool(ctx,valid.v)) { error = "The final pad chart failed movement verification."; return; }
+	FootnotesValue density(ctx, JS_GetPropertyStr(ctx, checked.v, "density"));
+	if(!JS_IsBool(valid.v) || !JS_ToBool(ctx, valid.v) ||
+		!IntegerProperty(ctx, density.v, "peakSecond", peakSecond) ||
+		!IntegerProperty(ctx, density.v, "peakFourSeconds", peakFourSeconds) ||
+		!limits.AllowsPeaks(peakSecond, peakFourSeconds)) {
+		error = "The final pad chart failed movement or press-rate verification."; return;
+	}
 	SaveCache(edits);
 }
 
@@ -174,7 +204,8 @@ Steps* PadChartConversion::Publish(Steps& source)
 	out->SetMaxBPM(source.GetMaxBPM());
 	out->SetNoteData(notes);
 	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
-	const RString name = ssprintf("Pad %.2fx - ",rate) + label;
+	RString name = ssprintf("Pad %.2fx - ",rate) + label;
+	if(!(limits == PadChartLimits())) name += ssprintf(" (%d/%d)", limits.sustained, limits.burst);
 	out->SetChartName(name);
 	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
 	out->CalculateRadarValues(song.m_fMusicLengthSeconds);
@@ -182,8 +213,9 @@ Steps* PadChartConversion::Publish(Steps& source)
 	out->padVersion.source = &source;
 	out->padVersion.key = key;
 	out->padVersion.rate = rate;
-	out->padVersion.summary = ssprintf("Pad %.2fx | 0 fast beats | %d/%d rows retained (%d changed, %d dropped).",
-		rate,total-dropped,total,changed,dropped);
+	out->padVersion.limits = limits;
+	out->padVersion.summary = ssprintf("Pad %.2fx | 0 fast beats | peak %d presses/1s, %d/4s | %d/%d rows retained (%d changed, %d dropped).",
+		rate, peakSecond, peakFourSeconds, total-dropped, total, changed, dropped);
 	song.AddSteps(out);
 	LOG->Info("%s %s", song.GetDisplayFullTitle().c_str(), out->padVersion.summary.c_str());
 	return out;

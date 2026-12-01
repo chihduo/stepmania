@@ -21,6 +21,10 @@ Footnotes and Three.js are distributed under the MIT license. The head and hands
 
 `padConverter.js` accepts a four-column chart, those two time conversions, and repair options. It first checks whether the existing placement is playable. For a repair it keeps rhythmic anchors, considers nearby legal placements and expands the search to the whole chart if needed. The bounded beam ranks candidates by edit cost and travel. A final check runs the ordinary dancer over the whole result. Some charts can have a playable arrangement beyond the search budget.
 
+`padDensity.js` measures press frequency using elapsed chart time divided by music rate. For a sustained limit S and a burst limit B, at most 4S panel strikes may fall in any four-second window and at most B in any one-second window. Distinct rows must be at least 1/B seconds apart. Repeat strikes of the same foot or panel must be at least 1/S seconds apart. Windows include the ending event and exclude events exactly one window earlier. Jumps and brackets spend one strike per panel. A bracket lands its foot once. Holds spend one strike at the head. Mines, fake notes, warped rows and passive keysounds do not consume capacity.
+
+When thinning a chart, the converter first reserves required notes, then favors the main pulse and accented jumps. `padVerification.js` checks both movement and density over the complete result using the actual feet assigned by Minimal effort. If that route repeats a foot too quickly, the converter can thin the conflicting rows and verify again. A final fallback spaces all rows for the slower repeat rate.
+
 `padRules.js` defines the default proposals, the cost of an edit and the mine-removal policy. A proposal is an array of `{note, col}` pairs for one row. Omitting a note proposes dropping it. Notes carry their source identity and hold duration. A rule receives the row with its beat, notes, accent, anchor and blocked lanes, and a context with columns, rate, panel distances and timing. The converter enforces protected notes, unique panels, row anchors and the final movement check for custom rules too. The following policy keeps every rhythmic row while permitting lane changes.
 
 ```js
@@ -34,6 +38,7 @@ function keepEveryRow(row, context) {
 
 const result = convertPad(chart, secondsFromBeat, beatFromSeconds, {
   rules: [keepEveryRow],
+  limits: {sustained: 4, burst: 6},
   score: scorePadEdit,
   removeMine: () => false
 })
@@ -41,6 +46,6 @@ const result = convertPad(chart, secondsFromBeat, beatFromSeconds, {
 
 The returned `assignment` maps each source note to a column or `-1` for removal. `normalized` lists retained lifts and rolls that become taps and holds. The result also contains row counts. To ship a different default policy, change the rule composition and rebuild the bundle using the command above.
 
-`FootnotesEngine` takes the game-thread snapshot and runs a cancellable worker. `PadChartConversion` applies the proposed edits to a copy of native `NoteData`, preserves keysounds and attacks, and submits that exact chart to `checkMovement` before caching it. Cache keys cover the source, timing, rate, offset, bundled rules and native format. StepMania gives each version a separate chart identity for scores and recordings.
+`FootnotesEngine` takes the game-thread snapshot and runs a cancellable worker. `PadChartConversion` applies the proposed edits to a copy of native `NoteData`, preserves keysounds and attacks, and submits that exact chart to `checkPadChart` before caching it. Cache keys cover the source, timing, music rate, both press limits, offset, bundled rules and native format. The game displays the verified one- and four-second peaks. StepMania gives each version a separate chart identity for scores and recordings.
 
 The Unix headless engine check compares the native and JavaScript planners’ poses and warnings, and exercises keysound playback, split timing, conversion, score identity, cache invalidation and cancellation. Run `python3 src/tests/run_gameplay_rate_engine.py <cmake-build-directory> src/tests/test_footnotes.cpp` against an existing Unix Makefiles build with `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.

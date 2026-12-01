@@ -462,6 +462,12 @@ static void JointPremium( int &sel, bool ToSel, const ConfOption *pConfOption )
 	MoveMap( sel, pConfOption, ToSel, mapping, ARRAYLEN(mapping) );
 }
 
+static void PadPressRate(int& sel, bool toSel, const ConfOption* option)
+{
+	static const int rates[] = {1,2,3,4,5,6,7,8,9,10};
+	MoveMap(sel, option, toSel, rates, ARRAYLEN(rates));
+}
+
 static void SongsPerPlay( int &sel, bool ToSel, const ConfOption *pConfOption )
 {
 	const int mapping[] = { 1,2,3,4,5 };
@@ -819,6 +825,8 @@ static void InitializeConfOptions()
 	ADD( ConfOption( "AxisFix",			MovePref<bool>,		"Off","On" ) );
 
 	// Gameplay options
+	for(const char* preference : {"PadConversionSustainedRate", "PadConversionBurstRate"})
+		ADD( ConfOption(preference, PadPressRate, "1","2","3","4","5","6","7","8","9","10") );
 	ADD( ConfOption( "Center1Player",		MovePref<bool>,		"Off","On" ) );
 	ADD( ConfOption( "HiddenSongs",			MovePref<bool>,		"Off","On" ) );
 	ADD( ConfOption( "EasterEggs",			MovePref<bool>,		"Off","On" ) );

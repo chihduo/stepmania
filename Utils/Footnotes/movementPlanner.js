@@ -48,8 +48,9 @@ function groundedIntervals(tracks, columns) {
 }
 
 // A fast-step list alone can also describe a partial or empty route.
-export function checkMovement(input, secondsFromBeat, beatFromSeconds) {
-  const { layout, timing, parity } = planMovement(input, secondsFromBeat, beatFromSeconds)
+export function checkMovement(input, secondsFromBeat, beatFromSeconds,
+    prepared = planMovement(input, secondsFromBeat, beatFromSeconds)) {
+  const { layout, timing, parity } = prepared
   const plan = new DancerStepPlan(parity, layout, timing)
   const intervals = groundedIntervals(plan.tracks, layout.columnCount)
   const missed = [], brokenHolds = [], mines = []

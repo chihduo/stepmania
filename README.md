@@ -84,11 +84,13 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 
 On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
 
-Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, how many rhythmic rows survived, and how many changed. A jump counts as one row. The generated edit has its own scores and replays.
+Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, the peak press counts over one and four seconds, and how many rhythmic rows survived or changed. A two-panel jump counts as one row and two presses. The generated edit has its own scores and replays.
 
 The converter keeps the song and beat timings, tries alternative panels, simplifies chords, and thins dense passages when needed. It can turn a lift into a tap or a roll into a hold of the same duration. Before offering a version, StepMania checks that its **Minimal effort** dancer can hit every remaining note, sustain every hold, avoid mines and finish with **zero fast beats** at the selected music rate. If the search cannot meet those conditions, the wheel reports that outcome.
 
-Changing the rate in Song Options verifies a version for the new rate before gameplay. Changing speed during a stage keeps the chart you started and displays its verified rate. Converted charts are cached locally under `Cache/PadCharts/`. The original simfile stays intact.
+Under **Options → Advanced Options**, **Pad sustained presses/sec** defaults to **4** and **Pad burst presses/sec** defaults to **6**. With these settings, every rolling four-second interval contains at most 16 panel presses, and every one-second interval contains at most 6. Consecutive step rows are at least 167 ms apart (rounded), and the same foot or panel gets at least 250 ms before its next strike. A hold counts once when it starts. Both settings accept whole numbers from 1 to 10. Lower either setting for a gentler chart. Custom pad versions show the sustained and burst settings in parentheses.
+
+Changing either limit or the music rate verifies a version for the new settings before gameplay. Changing speed during a stage keeps the chart you started and displays its verified rate. Converted charts are cached locally under `Cache/PadCharts/`. The original simfile stays intact.
 
 ## Hear your steps
 

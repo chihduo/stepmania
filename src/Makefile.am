@@ -75,7 +75,7 @@ ScreenGameplay.cpp ScreenGameplay.h \
 ScreenGameplayLesson.cpp ScreenGameplayLesson.h \
 ScreenGameplayNormal.cpp ScreenGameplayNormal.h \
 FootnotesDancer.cpp FootnotesDancer.h FootnotesNoteField.cpp FootnotesNoteField.h ScreenFootnotes.cpp ScreenFootnotes.h \
-FootnotesEngine.cpp FootnotesEngine.h FootnotesLandings.cpp FootnotesLandings.h PadChartConversion.cpp PadChartConversion.h ScreenPadStage.cpp \
+FootnotesEngine.cpp FootnotesEngine.h FootnotesLandings.cpp FootnotesLandings.h PadChartConversion.cpp PadChartConversion.h PadChartLimits.h ScreenPadStage.cpp \
 ScreenGameplayReplay.cpp ScreenGameplayReplay.h \
 ScreenGameplayShared.cpp ScreenGameplayShared.h \
 ScreenGameplaySyncMachine.cpp ScreenGameplaySyncMachine.h \

@@ -23,7 +23,7 @@ public:
 protected:
 	virtual void Prepare() = 0;
 	bool Open();
-	JSValue Call(const char* method);
+	JSValue Call(const char* method, JSValueConst options = JS_UNDEFINED);
 	bool Check(JSValueConst result);
 	JSValue Chart();
 	static JSValue ConvertTime(JSContext*, JSValueConst, int, JSValueConst*, int);

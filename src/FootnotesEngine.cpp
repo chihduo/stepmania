@@ -171,7 +171,7 @@ bool FootnotesEngine::Open()
 	return Check(loaded.v) && !cancel;
 }
 
-JSValue FootnotesEngine::Call(const char* method)
+JSValue FootnotesEngine::Call(const char* method, JSValueConst options)
 {
 	FootnotesValue global(ctx, JS_GetGlobalObject(ctx));
 	FootnotesValue api(ctx, JS_GetPropertyStr(ctx, global.v, "Footnotes"));
@@ -181,6 +181,6 @@ JSValue FootnotesEngine::Call(const char* method)
 	if(!error.empty() || cancel) return JS_ThrowInternalError(ctx, "%s", error.c_str());
 	FootnotesValue toSecond(ctx, JS_NewCFunctionMagic(ctx, ConvertTime, "secondsFromBeat", 1, JS_CFUNC_generic_magic, 0));
 	FootnotesValue toBeat(ctx, JS_NewCFunctionMagic(ctx, ConvertTime, "beatFromSeconds", 1, JS_CFUNC_generic_magic, 1));
-	JSValueConst args[] = {chart.v, toSecond.v, toBeat.v};
-	return JS_Call(ctx, prepare.v, JS_UNDEFINED, 3, args);
+	JSValueConst args[] = {chart.v, toSecond.v, toBeat.v, options};
+	return JS_Call(ctx, prepare.v, JS_UNDEFINED, 4, args);
 }

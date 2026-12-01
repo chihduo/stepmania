@@ -2,6 +2,7 @@
 #define STEPS_H
 
 #include "Attack.h"
+#include "PadChartLimits.h"
 #include "GameConstantsAndTypes.h"
 #include "PlayerNumber.h"
 #include "Grade.h"
@@ -58,7 +59,9 @@ public:
 	struct PadVersion {
 		Steps* source = nullptr;
 		float rate = 0;
+		PadChartLimits limits;
 		RString key, summary;
+		bool Matches(float musicRate) const { return rate == musicRate && limits == PadChartLimits::Current(); }
 	} padVersion;
 	bool IsAutogen() const				{ return parent != nullptr || padVersion.source != nullptr; }
 

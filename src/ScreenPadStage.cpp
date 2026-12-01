@@ -58,7 +58,7 @@ private:
 		const float rate = GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate;
 		FOREACH_HumanPlayer(pn) {
 			Steps* s = GAMESTATE->m_pCurSteps[pn];
-			if(!s || !s->padVersion.source || s->padVersion.rate == rate) continue;
+			if(!s || !s->padVersion.source || s->padVersion.Matches(rate)) continue;
 			player = pn;
 			selected = s;
 			job.reset(new PadChartConversion);
