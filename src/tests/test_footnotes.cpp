@@ -100,6 +100,7 @@ static void CheckPadConversion()
 	source->m_StepsType = StepsType_dance_single;
 	source->m_StepsTypeStr = "dance-single";
 	source->SetDifficultyAndDescription(Difficulty_Edit, "Keyboard");
+	source->SetMeter(13);
 	source->SetCredit("original author");
 	source->SetMusicFile("keys.ogg");
 	source->m_Timing.AddSegment(BPMSegment(0, 120));
@@ -142,7 +143,9 @@ static void CheckPadConversion()
 	assert(out->padVersion.source == source && out->padVersion.rate == 1);
 	assert(first.Matches(1) && out->padVersion.Matches(1));
 	assert(out->padVersion.limits.sustained == 4 && out->padVersion.limits.burst == 6);
-	assert(out->GetDisplayDescription() == ssprintf("Pad 1.00x S4 B6 - Keyboard %d", source->GetMeter()) && source->GetDisplayDescription() == "Keyboard");
+	assert(out->GetDisplayDescription() == "Keyboard 13 - S4 B6 1.00x");
+	assert(source->GetDisplayDescription() == "Keyboard");
+	assert(out->GetDescription() == "Pad 1.00x [" + first.Key().substr(0, 12) + "] Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
 	assert(out->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6) == source->GetTimingData()->GetElapsedTimeFromBeatNoOffset(6));
 	assert(out->padVersion.summary.find("0 fast beats") != RString::npos);
@@ -183,6 +186,7 @@ static void CheckPadConversion()
 	PadChartConversion faster;
 	Steps* atRate = convert(faster, 1.25f);
 	assert(atRate != out && faster.Key() != first.Key() && atRate->padVersion.rate == 1.25f);
+	assert(atRate->GetDisplayDescription() == "Keyboard 13 - S4 B6 1.25x");
 	StepsID rateID; rateID.FromSteps(atRate);
 	assert(!(rateID == padID));
 
@@ -195,6 +199,8 @@ static void CheckPadConversion()
 	easy.SetNumTracks(4);
 	easy.SetTapNote(0, BeatToNoteRow(1), TAP_ORIGINAL_TAP);
 	easy.SetTapNote(3, BeatToNoteRow(4), TAP_ORIGINAL_TAP);
+	source->SetDifficultyAndDescription(Difficulty_Hard, "Author comment");
+	source->SetMeter(9);
 	source->SetNoteData(easy);
 	PadChartConversion identical;
 	Steps* copy = convert(identical, 1);
@@ -224,7 +230,7 @@ static void CheckPadConversion()
 	Steps* limited = convert(lowerFrequency, 1);
 	assert(lowerFrequency.Key() != lowerDensity.Key() && limited != lower);
 	assert(limited->padVersion.Matches(1));
-	assert(limited->GetDisplayDescription().find("S2 B3") != RString::npos);
+	assert(limited->GetDisplayDescription() == "Hard 9 - S2 B3 1.00x");
 	limited->GetNoteData(result);
 	vector<float> presses;
 	FOREACH_NONEMPTY_ROW_ALL_TRACKS(result, row) {

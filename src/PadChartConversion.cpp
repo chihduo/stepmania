@@ -323,8 +323,9 @@ Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
 	out->SetNoteData(notes);
 	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
 	const RString sourceName = label.empty() ? DifficultyToString(source.GetDifficulty()) : label;
-	out->SetChartName(ssprintf("Pad %sx S%d B%d - %s %d", RateLabel(rate).c_str(),
-		limits.sustained, limits.burst, sourceName.c_str(), source.GetMeter()));
+	out->SetChartName(ssprintf("%s %d - S%d B%d %sx", sourceName.c_str(), source.GetMeter(),
+		limits.sustained, limits.burst, RateLabel(rate).c_str()));
+	// Profiles use the Edit description below to identify scores from earlier versions.
 	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
 	out->CalculateRadarValues(song.m_fMusicLengthSeconds);
 	out->SetMeter(std::max(1, int(std::lround(out->PredictMeter()))));

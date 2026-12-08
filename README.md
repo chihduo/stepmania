@@ -85,7 +85,7 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 
 ## Convert a keyboard chart for a pad
 
-On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
+On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. The source can be a keyboard or pad chart. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
 
 Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, the peak press counts over one and four seconds, and how many rhythmic rows survived or changed. A two-panel jump counts as one row and two presses. The generated edit has its own scores and replays.
 
@@ -101,7 +101,7 @@ At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arri
 
 ### Keep or delete a version
 
-StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. In `Pad 1.00x S4 B6 - KB Edit 13`, `1.00x` is the verified music rate, `S4` and `B6` are the sustained and burst limits, and `KB Edit 13` identifies the source chart and its meter.
+StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. The naming rule is `<source difficulty or Edit description> <source meter> - S<sustained limit> B<burst limit> <music rate>x`. For example, `KB Edit 13 - S4 B6 1.00x` identifies a conversion of an Edit at its original tempo. `Hard 9 - S3 B5 1.25x` identifies a conversion of a meter 9 Hard chart at 1.25× speed.
 
 To keep another version with different limits, change them in **Advanced Options** and press **P** on the source chart again. If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
 

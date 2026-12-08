@@ -1238,7 +1238,7 @@ void ScreenGameplay::LoadNextSong()
 
 		ASSERT( GAMESTATE->m_pCurSteps[ pi->GetStepsAndTrailIndex() ] != nullptr );
 		if( pi->m_ptextStepsDescription )
-			pi->m_ptextStepsDescription->SetText( pSteps->GetDescription() );
+			pi->m_ptextStepsDescription->SetText( pSteps->GetDisplayDescription() );
 
 		if( pi->m_ptextPlayerOptions )
 			pi->m_ptextPlayerOptions->SetText( pi->GetPlayerState()->m_PlayerOptions.GetCurrent().GetString() );
