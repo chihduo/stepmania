@@ -15,6 +15,7 @@
 namespace {
 Preference<int> g_PadSustainedRate("PadConversionSustainedRate", PadChartLimits().sustained);
 Preference<int> g_PadBurstRate("PadConversionBurstRate", PadChartLimits().burst);
+Preference<bool> g_PadShowNormalRate("PadConversionShowNormalRate", false);
 
 RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
 RString CachePath(const RString& key) { return "Cache/PadCharts/" + key + ".json"; }
@@ -75,6 +76,14 @@ bool IntegerProperty(JSContext* ctx, JSValueConst object, const char* key, int& 
 	FootnotesValue value(ctx, JS_GetPropertyStr(ctx, object, key));
 	return JS_IsNumber(value.v) && JS_ToInt32(ctx, &out, value.v) == 0 && out >= 0;
 }
+}
+
+RString Steps::PadVersion::ChartName(const RString& sourceLabel) const
+{
+	RString name = ssprintf("%s - S%d B%d", sourceLabel.c_str(), limits.sustained, limits.burst);
+	if (rate != 1.0f || g_PadShowNormalRate.Get())
+		name += " " + RateLabel(rate) + "x";
+	return name;
 }
 
 PadChartLimits PadChartLimits::Current()
@@ -322,9 +331,7 @@ Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
 	out->SetMaxBPM(source.GetMaxBPM());
 	out->SetNoteData(notes);
 	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
-	const RString sourceName = label.empty() ? DifficultyToString(source.GetDifficulty()) : label;
-	out->SetChartName(ssprintf("%s %d - S%d B%d %sx", sourceName.c_str(), source.GetMeter(),
-		limits.sustained, limits.burst, RateLabel(rate).c_str()));
+	out->SetChartName(label.empty() ? DifficultyToString(source.GetDifficulty()) : label);
 	// Profiles use the Edit description below to identify scores from earlier versions.
 	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
 	out->CalculateRadarValues(song.m_fMusicLengthSeconds);

@@ -100,6 +100,7 @@ static void CheckPadConversion()
 	source->m_StepsType = StepsType_dance_single;
 	source->m_StepsTypeStr = "dance-single";
 	source->SetDifficultyAndDescription(Difficulty_Edit, "Keyboard");
+	source->SetChartName("Studio Mix 13");
 	source->SetMeter(13);
 	source->SetCredit("original author");
 	source->SetMusicFile("keys.ogg");
@@ -143,7 +144,7 @@ static void CheckPadConversion()
 	assert(out->padVersion.source == source && out->padVersion.rate == 1);
 	assert(first.Matches(1) && out->padVersion.Matches(1));
 	assert(out->padVersion.limits.sustained == 4 && out->padVersion.limits.burst == 6);
-	assert(out->GetDisplayDescription() == "Keyboard 13 - S4 B6 1.00x");
+	assert(out->GetDisplayDescription() == "Keyboard - S4 B6");
 	assert(source->GetDisplayDescription() == "Keyboard");
 	assert(out->GetDescription() == "Pad 1.00x [" + first.Key().substr(0, 12) + "] Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
@@ -186,7 +187,9 @@ static void CheckPadConversion()
 	PadChartConversion faster;
 	Steps* atRate = convert(faster, 1.25f);
 	assert(atRate != out && faster.Key() != first.Key() && atRate->padVersion.rate == 1.25f);
-	assert(atRate->GetDisplayDescription() == "Keyboard 13 - S4 B6 1.25x");
+	assert(atRate->GetDisplayDescription() == "Keyboard - S4 B6 1.25x");
+	PadChartConversion slower;
+	assert(convert(slower, .75f)->GetDisplayDescription() == "Keyboard - S4 B6 0.75x");
 	StepsID rateID; rateID.FromSteps(atRate);
 	assert(!(rateID == padID));
 
@@ -230,7 +233,7 @@ static void CheckPadConversion()
 	Steps* limited = convert(lowerFrequency, 1);
 	assert(lowerFrequency.Key() != lowerDensity.Key() && limited != lower);
 	assert(limited->padVersion.Matches(1));
-	assert(limited->GetDisplayDescription() == "Hard 9 - S2 B3 1.00x");
+	assert(limited->GetDisplayDescription() == "Hard - S2 B3");
 	limited->GetNoteData(result);
 	vector<float> presses;
 	FOREACH_NONEMPTY_ROW_ALL_TRACKS(result, row) {
@@ -275,6 +278,17 @@ static void CheckPadConversion()
 	Steps* restoredLimited = limitedID.ToSteps(&reopened, true);
 	assert(restoredLimited && restoredLimited->padVersion.source == authored);
 	assert(restoredLimited->GetDisplayDescription() == limited->GetDisplayDescription());
+	auto* showNormalRate = Preference<bool>::GetPreferenceByName("PadConversionShowNormalRate");
+	assert(showNormalRate && !showNormalRate->Get());
+	showNormalRate->Set(true);
+	assert(out->GetDisplayDescription() == "Keyboard - S4 B6 1.00x");
+	assert(restoredLimited->GetDisplayDescription() == "Hard - S2 B3 1.00x");
+	assert(atRate->GetDisplayDescription() == "Keyboard - S4 B6 1.25x");
+	assert(source->GetChartName() == "Studio Mix 13");
+	assert(limitedID.ToSteps(&reopened, true) == restoredLimited);
+	assert(padID.ToSteps(&song, true) == out);
+	showNormalRate->Set(false);
+	assert(restoredLimited->GetDisplayDescription() == "Hard - S2 B3");
 	assert(restoredLimited->padVersion.summary == limited->padVersion.summary);
 	assert(ReplayData::Chart(restoredLimited->GetNoteData()) == ReplayData::Chart(result));
 	PadChartConversion::RestoreSaved(reopened);

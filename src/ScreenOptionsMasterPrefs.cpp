@@ -827,6 +827,7 @@ static void InitializeConfOptions()
 	// Gameplay options
 	for(const char* preference : {"PadConversionSustainedRate", "PadConversionBurstRate"})
 		ADD( ConfOption(preference, PadPressRate, "1","2","3","4","5","6","7","8","9","10") );
+	ADD( ConfOption( "PadConversionShowNormalRate", MovePref<bool>, "Off","On" ) );
 	ADD( ConfOption( "Center1Player",		MovePref<bool>,		"Off","On" ) );
 	ADD( ConfOption( "HiddenSongs",			MovePref<bool>,		"Off","On" ) );
 	ADD( ConfOption( "EasterEggs",			MovePref<bool>,		"Off","On" ) );

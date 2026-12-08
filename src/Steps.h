@@ -62,6 +62,7 @@ public:
 		PadChartLimits limits;
 		RString key, summary, savedPath;
 		bool Matches(float musicRate) const { return rate == musicRate; }
+		RString ChartName(const RString& sourceLabel) const;
 	} padVersion;
 	bool IsAutogen() const				{ return parent != nullptr || padVersion.source != nullptr; }
 
@@ -117,7 +118,11 @@ public:
 	/** @brief The stringified list of attacks. */
 	vector<RString> m_sAttackString;
 
-	RString GetChartName() const			{ return parent ? Real()->GetChartName() : this->chartName; }
+	RString GetChartName() const
+	{
+		if (parent) return parent->GetChartName();
+		return padVersion.source ? padVersion.ChartName(chartName) : chartName;
+	}
 	void SetChartName(const RString name)	{ this->chartName = name; }
 	void SetFilename( RString fn )			{ m_sFilename = fn; }
 	RString GetFilename() const			{ return m_sFilename; }
@@ -261,7 +266,7 @@ private:
 	bool                m_bAreCachedRadarValuesJustLoaded;
 	/** @brief The name of the person who created the Steps. */
 	RString				m_sCredit;
-	/** @brief The name of the chart. */
+	/** @brief The chart name, or the source label for a converted pad chart. */
 	RString chartName;
 	/** @brief How is the BPM displayed for this chart? */
 	DisplayBPM displayBPMType;

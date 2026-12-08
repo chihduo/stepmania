@@ -101,7 +101,7 @@ At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arri
 
 ### Keep or delete a version
 
-StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. The naming rule is `<source difficulty or Edit description> <source meter> - S<sustained limit> B<burst limit> <music rate>x`. For example, `KB Edit 13 - S4 B6 1.00x` identifies a conversion of an Edit at its original tempo. `Hard 9 - S3 B5 1.25x` identifies a conversion of a meter 9 Hard chart at 1.25× speed.
+StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. The name shows the source difficulty or Edit description followed by the two limits, as in `KB Edit - S4 B6`. The wheel shows the converted chart’s meter in its own box. Speeds other than 1.00x always appear at the end, as in `Hard - S3 B5 1.25x`. To include `1.00x` at normal speed too, enable **Options → Advanced Options → Show 1.00x on converted charts**.
 
 To keep another version with different limits, change them in **Advanced Options** and press **P** on the source chart again. If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
 
