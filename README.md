@@ -6,13 +6,13 @@ StepMania 6 is a rhythm game for playing and practicing dance charts with a keyb
 
 The default **Chiikawa** interface has cream and pastel menus, character illustrations, and an animated title screen.
 
-[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Convert a keyboard chart for a pad](#convert-a-keyboard-chart-for-a-pad) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
+[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Convert a chart for pad play](#convert-a-chart-for-pad-play) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
 
 ![StepMania 6 title menu with the default Chiikawa interface and dancing trio.](Docs/theme-preview/chiikawa/native/title.png)
 
 ## Features
 
-- **Practice keyboard charts on a pad.** Set limits on how often you have to step, save different versions of a chart, and watch the 3D dancer demonstrate the footwork.
+- **Convert charts for pad play.** Choose a four-arrow keyboard or pad chart, set limits on how often you step, and save versions for different practice speeds. The 3D dancer can demonstrate each version.
 - **Adjust the tempo while playing.** Slow down a difficult passage or speed up a familiar chart while notes, music, and standard song videos stay synchronized.
 - **Record and review a performance.** Watch single-player recordings with their original judgments, score, combo, life history, and speed changes.
 - **Publish your play statistics.** Upload records and banner thumbnails from the title menu to a GitHub Pages dashboard.
@@ -20,6 +20,8 @@ The default **Chiikawa** interface has cream and pastel menus, character illustr
 - **Browse without losing your place.** Changing the song-selection sort keeps the highlighted song selected when it is available in the new sort.
 
 ## Install on Windows x64
+
+If you already have `StepMania-6.0-windows-x64-portable.zip`, extract it and start at step 4. Existing players can follow [Update a portable installation](#update-a-portable-installation) to keep their songs and profiles.
 
 1. Open [Windows portable builds](https://github.com/chihduo/stepmania/actions/workflows/ci.yml?query=branch%3Amain) and select a successful **main** run with a downloadable artifact.
 2. Download **StepMania-windows-x64-\<run\>.\<attempt\>** from its **Artifacts** section. GitHub may require you to sign in.
@@ -83,7 +85,9 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | --- | --- |
 | ![Springtime paused with the dancer centered above the four receptors](Docs/media/footnotes-dancer-stacked.png) | ![The same step paused with the note field on the left and the dancer on the right](Docs/media/footnotes-dancer.png) |
 
-## Convert a keyboard chart for a pad
+<a id="convert-a-keyboard-chart-for-a-pad"></a>
+
+## Convert a chart for pad play
 
 On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. The source can be a keyboard or pad chart. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
 
@@ -99,9 +103,17 @@ Under **Options → Advanced Options**, **Pad sustained presses/sec** defaults t
 
 At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arrive 200 ms apart. The converter may keep fewer steps at the faster rate to meet the same limits.
 
+### Read a converted chart name
+
+The tag starts with the source difficulty or Edit description. On the “God Knows...” wheel, `KB Edit - S4 B6` is the keyboard conversion at normal speed. `S4` allows up to four panel presses per second averaged over four seconds. `B6` allows up to six in any one second. The **6** in the box to the right is the converted chart’s meter.
+
+![God Knows song wheel showing the converted Hard chart at meter 5 and KB Edit at meter 6, alongside their source charts at meters 9 and 13.](Docs/media/converted-chart-names.png)
+
+The pad conversion reads `Hard - S3 B5 1.25x`. Rates above or below normal always appear. To show `1.00x` at normal speed too, turn on **Options → Advanced Options → Show 1.00x on converted charts**. The setting also applies to previously saved versions.
+
 ### Keep or delete a version
 
-StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart. The name shows the source difficulty or Edit description followed by the two limits, as in `KB Edit - S4 B6`. The wheel shows the converted chart’s meter in its own box. Speeds other than 1.00x always appear at the end, as in `Hard - S3 B5 1.25x`. To include `1.00x` at normal speed too, enable **Options → Advanced Options → Show 1.00x on converted charts**.
+StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart.
 
 To keep another version with different limits, change them in **Advanced Options** and press **P** on the source chart again. If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
 
