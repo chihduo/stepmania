@@ -16,11 +16,14 @@ public:
 	static bool DeleteSaved(Steps& version);
 	Steps* Publish(Steps& source); // Game thread, after completion. The song owns the result.
 	float Rate() const { return rate; }
+	int ProgressPercent() const { return progress.load(std::memory_order_relaxed); }
 	bool Matches(float musicRate, PadChartLimits requested = PadChartLimits::Current()) const { return rate == musicRate && limits == requested; }
 	const RString& Key() const { return key; }
 private:
 	struct Edit { int row, from, to; bool normalize; };
 	void Prepare() override;
+	static JSValue ReportProgress(JSContext*, JSValueConst, int, JSValueConst*, int);
+	std::atomic<int> progress{0};
 	bool Apply(const vector<Edit>& edits, NoteData& output) const;
 	bool LoadCache();
 	void SaveCache(const vector<Edit>& edits);

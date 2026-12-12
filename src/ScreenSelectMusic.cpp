@@ -73,6 +73,7 @@ static RageTimer g_ScreenStartedLoadingAt(RageZeroTimer);
 RageTimer g_CanOpenOptionsList(RageZeroTimer);
 
 static LocalizedString PERMANENTLY_DELETE("ScreenSelectMusic", "PermanentlyDelete");
+static LocalizedString PREPARING_PAD_VERSION("ScreenSelectMusic", "PreparingPadVersion");
 static LocalizedString DELETE_PAD_PROMPT("ScreenSelectMusic", "DeletePadVersion");
 static LocalizedString DELETE_PAD_HINT("ScreenSelectMusic", "DeletePadHint");
 static LocalizedString DELETE_PAD_FAILED("ScreenSelectMusic", "DeletePadFailed");
@@ -418,7 +419,7 @@ void ScreenSelectMusic::Update( float fDeltaTime )
 
 RString ScreenSelectMusic::GetPadStatus() const
 {
-	if(m_PadJob) return "Preparing pad version...";
+	if(m_PadJob) return ssprintf(PREPARING_PAD_VERSION.GetValue(), m_iPadProgress);
 	const Steps* selected = ScreenFootnotes::SelectedSteps();
 	if(selected && selected == m_PadSelection && !m_PadError.empty()) return m_PadError;
 	if(!selected || !selected->padVersion.source) return RString();
@@ -443,6 +444,7 @@ void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection)
 	m_PadSelection = selection;
 	m_PadPlayer = pn;
 	m_PadJob.reset(new PadChartConversion);
+	m_iPadProgress = 0;
 	Steps* source = selection->padVersion.source ? selection->padVersion.source : selection;
 	LOG->Trace("Preparing pad version: %s at %.2fx", source->m_pSong->GetDisplayFullTitle().c_str(), GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
 	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate,
@@ -483,7 +485,14 @@ void ScreenSelectMusic::PollPadConversion()
 		StartPadConversion(m_PadPlayer, m_PadSelection);
 		return;
 	}
-	if(!m_PadJob->Done()) return;
+	if(!m_PadJob->Done()) {
+		const int percent = m_PadJob->ProgressPercent();
+		if(percent != m_iPadProgress) {
+			m_iPadProgress = percent;
+			MESSAGEMAN->Broadcast("PadVersionChanged");
+		}
+		return;
+	}
 	Steps* source = m_PadSelection->padVersion.source ? m_PadSelection->padVersion.source : m_PadSelection;
 	Steps* result = m_PadJob->Publish(*source);
 	if(!result) {
@@ -494,7 +503,7 @@ void ScreenSelectMusic::PollPadConversion()
 	m_PadJob.reset();
 	if(result) {
 		SelectPadSteps(m_PadPlayer, result);
-		SCREENMAN->SystemMessage(result->padVersion.summary);
+		SCREENMAN->SystemMessage("100%   " + result->padVersion.summary);
 	} else MESSAGEMAN->Broadcast("PadVersionChanged");
 }
 

@@ -123,20 +123,26 @@ static void CheckPadConversion()
 	song.AddSteps(source);
 
 	auto convert = [&](PadChartConversion& job, float rate) {
+		assert(job.ProgressPercent() == 0);
 		job.Begin(*source, rate);
+		int previous = 0;
 		const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
-		while(!job.Done() && std::chrono::steady_clock::now() < deadline)
+		while(!job.Done() && std::chrono::steady_clock::now() < deadline) {
+			const int percent = job.ProgressPercent();
+			assert(percent >= previous && percent < 100);
+			previous = percent;
 			std::this_thread::sleep_for(std::chrono::milliseconds(5));
-		assert(job.Done());
+		}
+		assert(job.Done() && job.ProgressPercent() == 99);
 		Steps* out = job.Publish(*source);
 		if(!out) fprintf(stderr, "Pad conversion failed: %s\n", job.error.c_str());
-		assert(out && job.error.empty());
+		assert(out && job.error.empty() && job.ProgressPercent() == 100);
 		return out;
 	};
 	PadChartConversion cancelled;
 	cancelled.Begin(*source, 1);
 	cancelled.Stop();
-	assert(!cancelled.Publish(*source));
+	assert(!cancelled.Publish(*source) && cancelled.ProgressPercent() < 100);
 
 	PadChartConversion first;
 	Steps* out = convert(first, 1);

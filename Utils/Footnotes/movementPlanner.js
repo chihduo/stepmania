@@ -4,7 +4,7 @@ import { DancerStepPlan, sampleFoot } from "footnotes/gui/dancer/DancerMotion"
 import { getDancerTiming } from "footnotes/gui/dancer/DancerFootwork"
 
 // Both the renderer and chart conversion start with this exact, unforced footing.
-export function planMovement(input, secondsFromBeat, beatFromSeconds, {style = "Minimal effort", moves} = {}) {
+export function planMovement(input, secondsFromBeat, beatFromSeconds, {style = "Minimal effort", moves, onProgress} = {}) {
   const { notes, rate } = input
   const layout = STAGE_LAYOUTS[input.layout]
   if (!layout) throw new Error("This pad layout is unsupported.")
@@ -13,8 +13,13 @@ export function planMovement(input, secondsFromBeat, beatFromSeconds, {style = "
   const chart = { getNotedata: () => notes, getSecondsFromBeat: secondsFromBeat,
     getBeatFromSeconds: beatFromSeconds, stats: {} }
   const timing = getDancerTiming(chart, rate)
-  chart.stats.parity = new ParityInternals(input.layout, style, moves)
-    .compute(notes[0].beat, notes.at(-1).beat, notes, timing)
+  const planner = new ParityInternals(input.layout, style, moves)
+  if (onProgress) {
+    planner.onStateProgress = fraction => onProgress(0.20 * fraction)
+    planner.onCostProgress = fraction => onProgress(0.20 + 0.30 * fraction)
+    timing.onProgress = fraction => onProgress(0.50 + 0.50 * fraction)
+  }
+  chart.stats.parity = planner.compute(notes[0].beat, notes.at(-1).beat, notes, timing)
   return { chart, layout, timing, parity: chart.stats.parity }
 }
 

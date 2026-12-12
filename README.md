@@ -89,7 +89,7 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 
 ## Convert a chart for pad play
 
-On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. The source can be a keyboard or pad chart. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel stays available during conversion. Press the shortcut again to cancel, or browse to another chart.
+On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. The source can be a keyboard or pad chart. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel shows an estimated completion percentage as StepMania checks the source chart, tries repairs, and verifies the result. You can keep browsing during conversion. Press the shortcut again to cancel, or browse to another chart.
 
 Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, the peak press counts over one and four seconds, and how many rhythmic rows survived or changed. A two-panel jump counts as one row and two presses. The generated edit has its own scores and replays.
 

@@ -4,6 +4,12 @@ import { defaultPadRules, scorePadEdit, mayRemoveMine } from "./padRules"
 import { FOOT_SPEED_LIMIT, MAX_DWELL_SECONDS, MAX_SWING_SECONDS, PANEL_SPACING, landingTravel } from "footnotes/gui/dancer/DancerFootwork"
 import { STAGE_LAYOUTS } from "footnotes/chart/stats/parity/StageLayouts"
 
+function progressRange(report, start, end) {
+  if (!report) return
+  report(start)
+  return fraction => report(start + (end - start) * fraction)
+}
+
 function accent(beat) {
   if (Number.isInteger(beat / 4)) return 4
   if (Number.isInteger(beat)) return 3
@@ -45,11 +51,12 @@ function optionsFor(row, rules, context, editable) {
 
 // The beam proposes routes cheaply. Only checkMovement can certify one.
 // Each shoe retains its lane, last contact time, and any outstanding hold.
-function arrange(rows, rules, context, editable, margin, width) {
+function arrange(rows, rules, context, editable, margin, width, onProgress) {
   const {rate, secondsFromBeat, points} = context
   const home = () => ({col: -1, time: -Infinity, hold: -Infinity})
   let beam = [{feet: [home(), home()], cost: 0, path: null}]
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
+    onProgress?.(i / rows.length)
     if (row.maxHeads === 0) continue
     const canEdit = row.maxHeads < row.notes.length || editable(row)
     const choices = optionsFor(row, rules, context, canEdit), best = new Map()
@@ -84,6 +91,7 @@ function arrange(rows, rules, context, editable, margin, width) {
     beam = [...best.values()].sort((a,b) => a.cost - b.cost).slice(0, width)
     if (!beam.length) return null
   }
+  onProgress?.(1)
   const chosen = []
   for (let node = beam[0].path; node; node = node.prev) chosen.push(...node.hits)
   return chosen
@@ -167,18 +175,22 @@ function polish(assignment, checked, notes, rows, rules, context, verify) {
 
 // Reserve an upper bound per row. Any subset chosen by a repair rule still
 // satisfies both rolling density windows and the global spacing requirement.
-function planRhythm(rows, rules, context, minGap) {
+function planRhythm(rows, rules, context, minGap, onProgress) {
   for (const row of rows) {
     row.anchor = false
     row.maxHeads = row.notes.length
   }
+  let counted = 0
   const allocated = allocatePresses(rows, context.rate, context.limits, minGap, row => {
+    onProgress?.(0.5 * counted / rows.length)
+    counted++
     const options = optionsFor(row, rules, context, true)
     return [...new Set(options.map(option => option.hits.length))].sort((a,b) => a-b)
   })
   if (!allocated) return null
   const chosen = []
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
+    onProgress?.(0.5 + 0.5 * i / rows.length)
     if (!row.maxHeads) continue
     // Regenerate only retained rows with the final anchors and head budgets.
     const best = optionsFor(row, rules, context, true)
@@ -186,6 +198,7 @@ function planRhythm(rows, rules, context, minGap) {
     if (!best) return null
     chosen.push(...best.hits)
   }
+  onProgress?.(1)
   return chosen.length ? chosen : null
 }
 
@@ -220,7 +233,7 @@ function thinRepeats(assignment, checked, notes, rows, rules, context, removeMin
 
 // Rules propose edits; the whole-chart verifier owns the movement and press limits.
 export function convertPad(input, secondsFromBeat, beatFromSeconds,
-    {rules = defaultPadRules, score = scorePadEdit, removeMine = mayRemoveMine, limits, check, width = 12} = {}) {
+    {rules = defaultPadRules, score = scorePadEdit, removeMine = mayRemoveMine, limits, check, width = 12, onProgress} = {}) {
   if (input.layout !== "dance-single") throw new Error("Pad conversion requires a four-arrow Dance Single chart.")
   limits = validatePadLimits(limits)
   const normalized = new Set()
@@ -233,11 +246,15 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
   })
   const rows = chartRows(notes)
   if (!rows.length) throw new Error("This chart has no playable footwork.")
-  const verify = notes => checkPadChart({...input, notes}, secondsFromBeat, beatFromSeconds, {limits, check})
-  const initial = verify(notes), original = notes.map(n => n.col)
+  const checkNotes = (notes, report) =>
+    checkPadChart({...input, notes}, secondsFromBeat, beatFromSeconds, {limits, check, onProgress: report})
+  const sourceShare = 0.3
+  const initial = checkNotes(notes, progressRange(onProgress, 0, sourceShare)), original = notes.map(n => n.col)
   function result(assignment) {
-    return {assignment, normalized: [...normalized].filter(id => assignment[id] >= 0),
+    const converted = {assignment, normalized: [...normalized].filter(id => assignment[id] >= 0),
       stats: report(rows, assignment, normalized), originalFast: initial.fast.length}
+    onProgress?.(1)
+    return converted
   }
   if (initial.valid) return result(original)
 
@@ -265,10 +282,30 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
   // the fallback spaces every row far enough apart for either foot to take it.
   const rowGap = 1 / limits.burst, repeatGap = 1 / limits.sustained
   const gaps = repeatGap > rowGap ? [rowGap, repeatGap] : [rowGap]
-  for (const gap of gaps) {
+  const searches = [[0.42, 0.68], [Infinity, 0.85], [Infinity, 1.12]]
+  const passesPerGap = searches.length + 2 // Rhythm, placement searches, and repeat repair.
+  const passShare = (1 - sourceShare) / (gaps.length * passesPerGap)
+  let nextWork
+  function beginPass(index) {
+    if (!onProgress) return
+    const start = sourceShare + index * passShare
+    const report = progressRange(onProgress, start, start + passShare)
+    let processed = 0
+    // A repair may try more candidates. Each scan gets a slice proportional
+    // to its size, with room left in this pass for further checks.
+    nextWork = count => {
+      const from = processed / (processed + notes.length)
+      processed += count
+      return progressRange(report, from, processed / (processed + notes.length))
+    }
+  }
+  const verify = candidate => checkNotes(candidate, nextWork?.(candidate.length))
+  for (const [gapIndex, gap] of gaps.entries()) {
+    const firstPass = gapIndex * passesPerGap
+    beginPass(firstPass)
     let seed = original.slice(), checked = initial
     if (!initial.density.valid || gap > rowGap) {
-      const rhythm = planRhythm(rows, rules, context, gap)
+      const rhythm = planRhythm(rows, rules, context, gap, nextWork?.(rows.length))
       if (!rhythm) continue
       seed = place(rhythm)
       checked = verify(materialize(notes, seed))
@@ -277,9 +314,10 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
     if (checked.valid) return result(seed)
     let closest = checked.density.repeatPairs.length ? {assignment: seed, checked} : null
     const issues = [...problemBeats(checked)].map(beat => secondsFromBeat(beat))
-    for (const [radius, margin] of [[0.42, 0.68], [Infinity, 0.85], [Infinity, 1.12]]) {
+    for (const [i, [radius, margin]] of searches.entries()) {
+      beginPass(firstPass + i + 1)
       const chosen = arrange(rows, rules, context,
-        row => radius === Infinity || issues.some(t => Math.abs(t-row.second) <= radius*input.rate), margin, width)
+        row => radius === Infinity || issues.some(t => Math.abs(t-row.second) <= radius*input.rate), margin, width, nextWork?.(rows.length))
       if (!chosen) continue
       const assignment = place(chosen)
       const candidate = resolveMines(notes, assignment, verify(materialize(notes, assignment)), removeMine, verify)
@@ -291,8 +329,11 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
         closest = {assignment, checked: candidate}
       for (const beat of problems) issues.push(secondsFromBeat(beat))
     }
-    if (closest && thinRepeats(closest.assignment, closest.checked, notes, rows, rules, context, removeMine, verify))
-      return result(closest.assignment)
+    if (closest) {
+      beginPass(firstPass + passesPerGap - 1)
+      if (thinRepeats(closest.assignment, closest.checked, notes, rows, rules, context, removeMine, verify))
+        return result(closest.assignment)
+    }
   }
   throw new Error("No complete pad version meets the press limits and zero-fast-step requirement at this music rate.")
 }

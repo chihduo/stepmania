@@ -71,8 +71,16 @@ test("a deterministic repair keeps the rhythm, honors custom rules, and is indep
   assert.ok(result.notes.every(n => n.beat !== 2.125 || n.col !== 0))
   assert.ok(api.checkMovement(result, seconds, beats).valid)
   assert.deepEqual(input, original)
-  assert.deepEqual(api.convertPad(input, seconds, beats, options), made)
-  assert.throws(() => api.convertPad(input, seconds, beats, {rules: []}), /No complete/)
+  const progress = []
+  assert.deepEqual(api.convertPad(input, seconds, beats, {...options, onProgress: p => progress.push(p)}), made)
+  assert.equal(progress[0], 0)
+  assert.equal(progress.at(-1), 1)
+  assert.ok(progress.every((p, i) => p >= 0 && p <= 1 && (!i || p >= progress[i - 1])))
+  assert.ok(progress.some(p => p > 0 && p < 0.3)) // Rows during the original footing check.
+  assert.ok(progress.some(p => p > 0.3 && p < 1)) // Repair passes.
+  const failed = []
+  assert.throws(() => api.convertPad(input, seconds, beats, {rules: [], onProgress: p => failed.push(p)}), /No complete/)
+  assert.ok(failed.at(-1) < 1)
 })
 
 // Recompute every window directly, independent of the converter's rolling sweep.

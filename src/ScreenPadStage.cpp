@@ -6,10 +6,13 @@
 #include "ThemeManager.h"
 #include "GameState.h"
 #include "PadChartConversion.h"
+#include "LocalizedString.h"
 #include "ScreenManager.h"
 #include "Song.h"
 #include "Steps.h"
 #include <memory>
+
+static LocalizedString VERIFYING_PAD_VERSION("ScreenPadStage", "VerifyingPadVersion");
 
 // Options can change the song rate after the player leaves the wheel. Delay
 // gameplay preloading until every selected pad version matches the stage rate.
@@ -24,7 +27,8 @@ public:
 	void Update(float dt) override
 	{
 		ScreenSplash::Update(dt);
-		if(!job || !job->Done()) return;
+		if(!job) return;
+		if(!job->Done()) { UpdateProgress(); return; }
 		Steps* result = job->Publish(*selected->padVersion.source);
 		const RString error = job->error;
 		job.reset();
@@ -53,6 +57,13 @@ public:
 	bool MenuStart(const InputEventPlus& input) override { return job ? true : ScreenSplash::MenuStart(input); }
 	bool MenuBack(const InputEventPlus& input) override { job.reset(); return ScreenSplash::MenuBack(input); }
 private:
+	void UpdateProgress()
+	{
+		const int percent = job->ProgressPercent();
+		if(percent == lastPercent) return;
+		lastPercent = percent;
+		status.SetText(ssprintf(VERIFYING_PAD_VERSION.GetValue(), job->Rate(), percent));
+	}
 	void CheckSelected()
 	{
 		const float rate = GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate;
@@ -64,6 +75,7 @@ private:
 			job.reset(new PadChartConversion);
 			job->Begin(*s->padVersion.source, rate, s->padVersion.limits);
 			if(!status.GetParent()) {
+				status.SetName("PadConversionStatus");
 				status.LoadFromFont(THEME->GetPathF("Common", "Normal"));
 				status.SetXY(SCREEN_CENTER_X, SCREEN_BOTTOM - 32);
 				status.SetZoom(.78f);
@@ -74,14 +86,15 @@ private:
 				AddChild(&status);
 				SortByDrawOrder();
 			}
-			const RString message = ssprintf("Verifying pad version at %.2fx...", rate);
-			status.SetText(message + "   Back to cancel");
+			lastPercent = -1;
+			UpdateProgress();
 			status.SetVisible(true);
-			LOG->Info("%s", message.c_str());
+			LOG->Info("Verifying pad version at %.2fx...", rate);
 			break;
 		}
 	}
 	BitmapText status;
+	int lastPercent = -1;
 	PlayerNumber player = PLAYER_INVALID;
 	Steps* selected = nullptr;
 	std::unique_ptr<PadChartConversion> job;

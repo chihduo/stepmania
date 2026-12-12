@@ -30,10 +30,22 @@ await require("esbuild").build({
       build.onResolve({filter: /^three-core$/}, () => ({path: core}))
       build.onResolve({filter: /^native-renderer$/}, () => ({path: path.join(here, "renderer.js")}))
       build.onResolve({filter: /^native-landings$/}, () => ({path: path.join(here, "landings.js")}))
+      build.onLoad({filter: /[/\\]parity[/\\]ParityInternals\.ts$/}, args => {
+        let source = fs.readFileSync(args.path, "utf8").replace(/\r\n/g, "\n")
+        // Report completed rows in the two graph passes before the landing search.
+        for (const [stat, callback] of [["lastUpdatedNodeEnd", "onStateProgress"], ["edgeUpdateTime", "onCostProgress"]]) {
+          const end = `      rowIndex++\n    }\n\n    this.debugStats.${stat}`
+          if (source.split(end).length !== 2)
+            throw new Error("Review the parity progress hooks against the updated Footnotes planner.")
+          source = source.replace(end, `      this.${callback}?.((rowIndex + 2) / this.notedataRows.length)\n${end}`)
+        }
+        return {contents: source, loader: "ts", resolveDir: path.dirname(args.path)}
+      })
       build.onLoad({filter: /[/\\]parity[/\\]FastStepPlanner\.ts$/}, args => {
-        const source = fs.readFileSync(args.path, "utf8")
+        const source = fs.readFileSync(args.path, "utf8").replace(/\r\n/g, "\n")
         const hook = "function extendLandings("
-        if (source.split(hook).length !== 2)
+        const rowEnd = "    layer = next\n"
+        if (source.split(hook).length !== 2 || source.split(rowEnd).length !== 2)
           throw new Error("Review the native landing search against the updated Footnotes planner.")
         const selectLandings = [
           'import { extendNativeLandings } from "native-landings"',
@@ -42,7 +54,8 @@ await require("esbuild").build({
           ''
         ].join("\n")
         return {
-          contents: selectLandings + source.replace(hook, "function extendScriptLandings("),
+          contents: selectLandings + source.replace(hook, "function extendScriptLandings(")
+            .replace(rowEnd, rowEnd + "    timing.onProgress?.((i + 1) / rows.length)\n"),
           loader: "ts", resolveDir: path.dirname(args.path)
         }
       })

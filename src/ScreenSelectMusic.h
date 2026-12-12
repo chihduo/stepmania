@@ -158,6 +158,7 @@ protected:
 	RString			m_sSampleMusicToPlay;
 	bool m_bResumeSampleAfterFootnotes = false;
 	std::unique_ptr<PadChartConversion> m_PadJob;
+	int m_iPadProgress = 0;
 	Steps* m_PadSelection = nullptr;
 	Steps* m_PadAwaitingDeletion = nullptr;
 	RString m_PadError;

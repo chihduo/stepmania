@@ -18,6 +18,19 @@ Preference<int> g_PadBurstRate("PadConversionBurstRate", PadChartLimits().burst)
 Preference<bool> g_PadShowNormalRate("PadConversionShowNormalRate", false);
 
 RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
+// This bundle changes only progress reporting. Preserve chart and score IDs
+// for both LF and CRLF copies shipped by earlier builds.
+RString PadEngineDigest(const RString& script)
+{
+	const RString digest = Digest(script);
+	if (digest == "63a8887c8455e98f461ffea2b47308611822e7bec2c8d77160fbd9ec9d6424b3")
+		return "34b698204895993a6b33398fa973a27a0575d3c3098358b7d5e04679c2d2d90d";
+	if (digest == "9eac3e295ecfee013a95189dbcb7aad74d496d371545f7e3dd91ce99108a7de7")
+		return "6349ccd7fa718c5ff7efa0eb44ff919f51e77117d2c0aa69f3d78c05dd606af9";
+	return digest;
+}
+
+constexpr int verifyStart = 85;
 RString CachePath(const RString& key) { return "Cache/PadCharts/" + key + ".json"; }
 
 RString SavedSongDir(const Song& song)
@@ -172,14 +185,28 @@ void PadChartConversion::SaveCache(const vector<Edit>& edits)
 	WriteRecord(CachePath(key), key, data, false);
 }
 
+JSValue PadChartConversion::ReportProgress(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int finalCheck)
+{
+	double fraction;
+	if (argc < 1) return JS_ThrowTypeError(ctx, "A progress fraction is required.");
+	if (JS_ToFloat64(ctx, &fraction, argv[0])) return JS_EXCEPTION;
+	if (!std::isfinite(fraction)) return JS_UNDEFINED;
+	auto* job = static_cast<PadChartConversion*>(static_cast<FootnotesEngine*>(JS_GetContextOpaque(ctx)));
+	const int from = finalCheck ? verifyStart : 1, to = finalCheck ? 98 : verifyStart - 1;
+	const int percent = from + int(std::max(0.0, std::min(1.0, fraction)) * (to - from));
+	if (percent > job->ProgressPercent()) job->progress.store(percent, std::memory_order_relaxed);
+	return JS_UNDEFINED;
+}
+
 void PadChartConversion::Prepare()
 {
 	// Include keysounds/attacks, split timing, the repair rules and the calibrated
 	// rate. Increment the format tag when native materialization semantics change.
 	sourceFingerprint = Fingerprint(notes, timing);
 	key = Digest("pad-v3/" + layout + ssprintf("/%.9g/%.9g/%d/%d/", rate, offset, limits.sustained, limits.burst) +
-		Digest(script) + sourceFingerprint);
-	if(cancel || LoadCache()) return;
+		PadEngineDigest(script) + sourceFingerprint);
+	if(cancel) return;
+	if(LoadCache()) { progress = 99; return; }
 	if(!Open()) return;
 	FootnotesValue options(ctx, JS_NewObject(ctx));
 	FootnotesValue bounds(ctx, JS_NewObject(ctx));
@@ -189,7 +216,14 @@ void PadChartConversion::Prepare()
 		JS_SetPropertyStr(ctx, options.v, "limits", JS_DupValue(ctx, bounds.v)) < 0) {
 		error = "Could not initialize the pad press limits."; return;
 	}
-	FootnotesValue result(ctx, Call("convertPad", options.v));
+	auto run = [&](const char* method, bool finalCheck) {
+		progress = finalCheck ? verifyStart : 1;
+		JSValue callback = JS_NewCFunctionMagic(ctx, ReportProgress, "onProgress", 1, JS_CFUNC_generic_magic, finalCheck);
+		if (JS_IsException(callback) || JS_SetPropertyStr(ctx, options.v, "onProgress", callback) < 0)
+			return JS_EXCEPTION;
+		return Call(method, options.v);
+	};
+	FootnotesValue result(ctx, run("convertPad", false));
 	if(!Check(result.v) || cancel) return;
 	FootnotesValue stats(ctx, JS_GetPropertyStr(ctx, result.v, "stats"));
 	FootnotesValue assignment(ctx, JS_GetPropertyStr(ctx, result.v, "assignment"));
@@ -226,7 +260,7 @@ void PadChartConversion::Prepare()
 	notes = output;
 	// Re-read the exact NoteData gameplay will receive. This also checks native
 	// note reconstruction and any events that were preserved outside the search.
-	FootnotesValue checked(ctx, Call("checkPadChart", options.v));
+	FootnotesValue checked(ctx, run("checkPadChart", true));
 	if(!Check(checked.v) || cancel) return;
 	FootnotesValue valid(ctx, JS_GetPropertyStr(ctx, checked.v, "valid"));
 	FootnotesValue density(ctx, JS_GetPropertyStr(ctx, checked.v, "density"));
@@ -237,6 +271,7 @@ void PadChartConversion::Prepare()
 		error = "The final pad chart failed movement or press-rate verification."; return;
 	}
 	SaveCache(edits);
+	progress = 99;
 }
 
 Steps* PadChartConversion::Publish(Steps& source)
@@ -256,7 +291,9 @@ Steps* PadChartConversion::Publish(Steps& source)
 		error = "Could not save the generated chart in Save/PadCharts/.";
 		return nullptr;
 	}
-	return AddToSong(source, path);
+	Steps* result = AddToSong(source, path);
+	if (result) progress = 100;
+	return result;
 }
 
 void PadChartConversion::RestoreSaved(Song& song)
