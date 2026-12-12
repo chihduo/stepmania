@@ -3,6 +3,24 @@ import { STAGE_LAYOUTS } from "footnotes/chart/stats/parity/StageLayouts"
 import { DancerStepPlan, sampleFoot } from "footnotes/gui/dancer/DancerMotion"
 import { getDancerTiming } from "footnotes/gui/dancer/DancerFootwork"
 
+// Hundreds of thousands of edges can have identical read-only scores.
+// Match every component before sharing one, since distinct moves can tie.
+// Limit the lookup table even on charts with continuously changing tempo.
+function sharedEdgeCosts() {
+  const byTotal = new Map()
+  return costs => {
+    const previous = byTotal.get(costs.TOTAL)
+    if (previous) {
+      const keys = Object.keys(costs)
+      if (keys.length === Object.keys(previous).length && keys.every(key => Object.is(previous[key], costs[key])))
+        return previous
+    }
+    if (byTotal.size >= 4096) byTotal.clear()
+    byTotal.set(costs.TOTAL, costs)
+    return costs
+  }
+}
+
 // Both the renderer and chart conversion start with this exact, unforced footing.
 export function planMovement(input, secondsFromBeat, beatFromSeconds, {style = "Minimal effort", moves, onProgress} = {}) {
   const { notes, rate } = input
@@ -14,6 +32,7 @@ export function planMovement(input, secondsFromBeat, beatFromSeconds, {style = "
     getBeatFromSeconds: beatFromSeconds, stats: {} }
   const timing = getDancerTiming(chart, rate)
   const planner = new ParityInternals(input.layout, style, moves)
+  planner.shareCost = sharedEdgeCosts()
   if (onProgress) {
     planner.onStateProgress = fraction => onProgress(0.20 * fraction)
     planner.onCostProgress = fraction => onProgress(0.20 + 0.30 * fraction)

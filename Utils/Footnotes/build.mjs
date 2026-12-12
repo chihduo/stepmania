@@ -32,6 +32,19 @@ await require("esbuild").build({
       build.onResolve({filter: /^native-landings$/}, () => ({path: path.join(here, "landings.js")}))
       build.onLoad({filter: /[/\\]parity[/\\]ParityInternals\.ts$/}, args => {
         let source = fs.readFileSync(args.path, "utf8").replace(/\r\n/g, "\n")
+        // StepMania builds a fresh graph per check. Skip incremental editor
+        // caches, including a complete path prefix for every past node.
+        const placeholder = "node.children.set(newNode.key, {})"
+        const prefixCache = 'const cache = priority === "style" ? this.cachedLowestCost : undefined'
+        const edgeCache = /let cache = this\.cachedEdges\.get\(node\.key\)\n[^]*?node\.children\.set\(childKey, costs\)/
+        for (const target of [placeholder, prefixCache, edgeCache]) {
+          if (source.split(target).length !== 2)
+            throw new Error("Review the single-use graph hooks against the updated Footnotes planner.")
+        }
+        source = source.replace(placeholder, "node.children.set(newNode.key, undefined)")
+          .replace(prefixCache, "const cache = undefined")
+          .replace(edgeCache, "node.children.set(childKey, this.shareCost?.(costs) ?? costs)")
+
         // Report completed rows in the two graph passes before the landing search.
         for (const [stat, callback] of [["lastUpdatedNodeEnd", "onStateProgress"], ["edgeUpdateTime", "onCostProgress"]]) {
           const end = `      rowIndex++\n    }\n\n    this.debugStats.${stat}`

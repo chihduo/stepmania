@@ -42,7 +42,12 @@ bool FootnotesEngine::Check(JSValueConst result)
 {
 	if(!JS_IsException(result)) return true;
 	FootnotesValue exception(ctx, JS_GetException(ctx));
-	error = FootnotesString(ctx, exception.v);
+	// QuickJS throws null if even the out-of-memory error cannot be allocated.
+	error.clear();
+	if(!JS_IsNull(exception.v) && !JS_IsUninitialized(exception.v) && !JS_IsUndefined(exception.v))
+		error = FootnotesString(ctx, exception.v);
+	if(JS_IsNull(exception.v) || error == "InternalError: out of memory")
+		error = "The Footnotes planner ran out of memory on this chart.";
 	if(error.empty()) error = "Footnotes could not prepare this chart.";
 	return false;
 }

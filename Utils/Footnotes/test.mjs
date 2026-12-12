@@ -136,6 +136,30 @@ test("zero-fast jacks and alternating streams must meet the press limits", () =>
   }
 })
 
+test("the game thins over-limit charts before planning footwork and verifies the result", () => {
+  const api = load()
+  const jumps = [[0,1], [0,2], [1,3], [2,3]]
+  const input = danceChart(Array.from({length: 24}, (_, i) =>
+    jumps[i % jumps.length].map(col => [i / 4, col])).flat())
+  const {originalFast, ...reference} = api.convertPad(input, seconds, beats)
+  assert.equal(originalFast, api.checkMovement(input, seconds, beats).fast.length)
+  const checks = [], progress = []
+  const converted = api.convertPad(input, seconds, beats, {
+    countOriginalFast: false,
+    onProgress: fraction => progress.push(fraction),
+    check(chart, ...args) {
+      checks.push(chart.notes.length)
+      return api.checkMovement(chart, ...args)
+    }
+  })
+  assert.ok(checks.length > 0 && checks.every(size => size < input.notes.length))
+  assert.deepEqual({...converted}, reference)
+  assert.equal(progress[0], 0)
+  assert.equal(progress.at(-1), 1)
+  assert.ok(progress.every((p, i) => !i || p >= progress[i - 1]))
+  assert.ok(api.checkPadChart(applyConversion(input, converted), seconds, beats).valid)
+})
+
 test("a planted hold can overload the other foot even on two different panels", () => {
   const api = load()
   const chart = danceChart([[0,0,"Hold",4],[2,1],[2.4,3],[5,3]])
@@ -147,7 +171,7 @@ test("a planted hold can overload the other foot even on two different panels", 
   // foot on Down and Right while the other foot sustains the hold on Left.
   assert.deepEqual(Array.from(check.density.repeatPairs, pair => Array.from(pair)), [[2,2.4]])
   assert.equal(check.valid, false)
-  const result = applyConversion(chart, api.convertPad(chart, seconds, beats))
+  const result = applyConversion(chart, api.convertPad(chart, seconds, beats, {countOriginalFast: false}))
   assert.ok(result.notes.some(n => n.type === "Hold" && n.hold === 4))
   assertPressBounds(api, result, api.defaultPadLimits)
   assert.ok(api.checkPadChart(result, seconds, beats).valid)

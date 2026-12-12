@@ -56,6 +56,22 @@ private:
 	int rate, position = 0;
 };
 
+// Exercise the embedded engine's error path without allocating a huge chart.
+class PlannerErrorTest : public FootnotesEngine
+{
+public:
+	void Prepare() override
+	{
+		runtime = JS_NewRuntime();
+		ctx = JS_NewContext(runtime);
+		assert(!Check(JS_ThrowTypeError(ctx, "Invalid chart")));
+		assert(error.find("Invalid chart") != RString::npos);
+		JS_SetMemoryLimit(runtime, 1);
+		assert(!Check(JS_ThrowOutOfMemory(ctx)));
+		assert(error.find("out of memory") != RString::npos);
+	}
+};
+
 static void CheckFootingPlanner()
 {
 	RString bundle, checks;
@@ -333,6 +349,7 @@ int main(int argc, char** argv)
 	const RString root = Dirname(Dirname(Dirname(RString(__FILE__))));
 	FILEMAN->Mount("dir", root + "Data/Footnotes", "/Data/Footnotes/");
 	FILEMAN->Mount("dir", root + "Utils/Footnotes", "/Utils/Footnotes/");
+	PlannerErrorTest().Prepare();
 	CheckFootingPlanner();
 	LOG = new RageLog; LOG->SetLogToDisk(false);
 	MESSAGEMAN = new MessageManager;

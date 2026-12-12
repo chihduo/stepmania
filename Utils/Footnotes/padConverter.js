@@ -1,5 +1,5 @@
 import { checkPadChart } from "./padVerification"
-import { allocatePresses, isPanelPress, pressRows, tooSoon, validatePadLimits } from "./padDensity"
+import { allocatePresses, isPanelPress, measurePadDensity, pressRows, tooSoon, validatePadLimits } from "./padDensity"
 import { defaultPadRules, scorePadEdit, mayRemoveMine } from "./padRules"
 import { FOOT_SPEED_LIMIT, MAX_DWELL_SECONDS, MAX_SWING_SECONDS, PANEL_SPACING, landingTravel } from "footnotes/gui/dancer/DancerFootwork"
 import { STAGE_LAYOUTS } from "footnotes/chart/stats/parity/StageLayouts"
@@ -233,7 +233,8 @@ function thinRepeats(assignment, checked, notes, rows, rules, context, removeMin
 
 // Rules propose edits; the whole-chart verifier owns the movement and press limits.
 export function convertPad(input, secondsFromBeat, beatFromSeconds,
-    {rules = defaultPadRules, score = scorePadEdit, removeMine = mayRemoveMine, limits, check, width = 12, onProgress} = {}) {
+    {rules = defaultPadRules, score = scorePadEdit, removeMine = mayRemoveMine,
+      limits, check, width = 12, onProgress, countOriginalFast = true} = {}) {
   if (input.layout !== "dance-single") throw new Error("Pad conversion requires a four-arrow Dance Single chart.")
   limits = validatePadLimits(limits)
   const normalized = new Set()
@@ -248,15 +249,21 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
   if (!rows.length) throw new Error("This chart has no playable footwork.")
   const checkNotes = (notes, report) =>
     checkPadChart({...input, notes}, secondsFromBeat, beatFromSeconds, {limits, check, onProgress: report})
+  // A panel or timing violation already mandates rhythm repair. The game
+  // needs the verified result only, so avoid building the much larger source
+  // movement graph unless a caller needs its fast-step count.
+  const checkSource = countOriginalFast || measurePadDensity(rows, input.rate, limits).valid
   const sourceShare = 0.3
-  const initial = checkNotes(notes, progressRange(onProgress, 0, sourceShare)), original = notes.map(n => n.col)
+  const initial = checkSource ? checkNotes(notes, progressRange(onProgress, 0, sourceShare)) : undefined
+  const original = notes.map(n => n.col)
   function result(assignment) {
     const converted = {assignment, normalized: [...normalized].filter(id => assignment[id] >= 0),
-      stats: report(rows, assignment, normalized), originalFast: initial.fast.length}
+      stats: report(rows, assignment, normalized)}
+    if (countOriginalFast) converted.originalFast = initial.fast.length
     onProgress?.(1)
     return converted
   }
-  if (initial.valid) return result(original)
+  if (initial?.valid) return result(original)
 
   const blocked = new Map()
   const fixed = notes.filter(n => !isPanelPress(n))
@@ -288,8 +295,10 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
   let nextWork
   function beginPass(index) {
     if (!onProgress) return
-    const start = sourceShare + index * passShare
-    const report = progressRange(onProgress, start, start + passShare)
+    // When the source already exceeds a press limit, the first rhythm
+    // repair and its verification take the place of the source search.
+    const start = !initial && index === 0 ? 0 : sourceShare + index * passShare
+    const report = progressRange(onProgress, start, sourceShare + (index + 1) * passShare)
     let processed = 0
     // A repair may try more candidates. Each scan gets a slice proportional
     // to its size, with room left in this pass for further checks.
@@ -304,7 +313,7 @@ export function convertPad(input, secondsFromBeat, beatFromSeconds,
     const firstPass = gapIndex * passesPerGap
     beginPass(firstPass)
     let seed = original.slice(), checked = initial
-    if (!initial.density.valid || gap > rowGap) {
+    if (!initial?.density.valid || gap > rowGap) {
       const rhythm = planRhythm(rows, rules, context, gap, nextWork?.(rows.length))
       if (!rhythm) continue
       seed = place(rhythm)

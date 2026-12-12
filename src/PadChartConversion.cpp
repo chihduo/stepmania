@@ -18,14 +18,16 @@ Preference<int> g_PadBurstRate("PadConversionBurstRate", PadChartLimits().burst)
 Preference<bool> g_PadShowNormalRate("PadConversionShowNormalRate", false);
 
 RString Digest(const RString& s) { return BinaryToHex(CryptManager::GetSHA256ForString(s)); }
-// This bundle changes only progress reporting. Preserve chart and score IDs
-// for both LF and CRLF copies shipped by earlier builds.
+// The progress and memory updates preserve the same chart edits. Keep the
+// original chart and score IDs for both LF and CRLF bundles.
 RString PadEngineDigest(const RString& script)
 {
 	const RString digest = Digest(script);
-	if (digest == "63a8887c8455e98f461ffea2b47308611822e7bec2c8d77160fbd9ec9d6424b3")
+	if (digest == "63a8887c8455e98f461ffea2b47308611822e7bec2c8d77160fbd9ec9d6424b3" ||
+		digest == "d97dfa3e2294c62587be69d6da0e31e2fb4b7f38c950bb4578eab11e9b485b58")
 		return "34b698204895993a6b33398fa973a27a0575d3c3098358b7d5e04679c2d2d90d";
-	if (digest == "9eac3e295ecfee013a95189dbcb7aad74d496d371545f7e3dd91ce99108a7de7")
+	if (digest == "9eac3e295ecfee013a95189dbcb7aad74d496d371545f7e3dd91ce99108a7de7" ||
+		digest == "48559095ea5666a5c978f1790f3204394ad549eed2db645ad99eae0dba7c9c17")
 		return "6349ccd7fa718c5ff7efa0eb44ff919f51e77117d2c0aa69f3d78c05dd606af9";
 	return digest;
 }
@@ -213,6 +215,7 @@ void PadChartConversion::Prepare()
 	if(!Check(options.v) || !Check(bounds.v) ||
 		JS_SetPropertyStr(ctx, bounds.v, "sustained", JS_NewInt32(ctx, limits.sustained)) < 0 ||
 		JS_SetPropertyStr(ctx, bounds.v, "burst", JS_NewInt32(ctx, limits.burst)) < 0 ||
+		JS_SetPropertyStr(ctx, options.v, "countOriginalFast", JS_FALSE) < 0 ||
 		JS_SetPropertyStr(ctx, options.v, "limits", JS_DupValue(ctx, bounds.v)) < 0) {
 		error = "Could not initialize the pad press limits."; return;
 	}
