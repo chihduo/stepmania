@@ -40,6 +40,10 @@ To fix an older installation that shows characters over song backgrounds, close 
 
 ## Gameplay timing feedback
 
+With **Pro Timing** on, the latest tap time also appears beside its judgment, for example **GREAT 62 ms**. Blue means early, orange means late, and white means on time. The number fades with the word. Misses have no timing number. This second display uses the same measurement as the lane label and does not count the tap twice.
+
+If you already see lane offsets, close StepMania, replace only [Themes/default/Graphics/Player judgment/default.lua](../default/Graphics/Player%20judgment/default.lua), then restart. Both Chiikawa and Classic use this file.
+
 With Pro Timing enabled, each tap's millisecond offset appears between the score bar and its receptor. At 720p the timing labels sit about eight pixels below the score bar at their largest pulse. **Note Positions → Lower** places the arrows farther down and keeps the numbers on the same row as **Normal**. With reverse scrolling, offsets appear below the bottom receptors. The numbers use 1.2× zoom. Longer labels narrow to fit their lanes, including with Mini, and whole-song timing accuracy appears on the evaluation screen.
 
 To apply the layout to a portable installation, exit the game, replace the following two shared theme files, and restart. [03 Gameplay.lua](../default/Scripts/03%20Gameplay.lua) and [Player judgment/default.lua](../default/Graphics/Player%20judgment/default.lua)

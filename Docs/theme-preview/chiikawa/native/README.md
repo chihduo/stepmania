@@ -27,11 +27,11 @@ changes and persistence after restarting. This is the **Edit** action under
 
 Gameplay uses the **silent dancing background movie**, with 45% background brightness and a background-free synthetic chart. This image shows 0.9x playback after a brief autoplay interruption produces a visible life-history dip. [Watch the 40-second control demonstration](../../../media/live-speed-demo.mp4) or [the full 30-second background movie](../../../../Themes/chiikawa/Movies/ddr-trio-loop.mp4).
 
-![Four timing numbers just below the score bar, each above its receptor](gameplay-timing.png)
+![Four lane offsets and the current 9 ms late tap beside FLAWLESS!!](gameplay-timing.png)
 
-This 1280×720 gameplay capture shows timing labels directly beneath the score bar.
-At peak zoom the letters have about eight pixels of clearance above them. The
-Normal and Lower note positions share this label row. The screenshot uses the
+The orange **9 ms** next to the judgment matches the latest tap above the left
+receptor. The other lanes keep their own recent offsets. Normal and Lower note
+positions share this label row below the score bar. The screenshot uses the
 Timing Layers chart, autoplay and Pro Timing on the Linux StepMania 6.0 build.
 
 ![Chiikawa evaluation with the completed life graph and paired character decoration](../../../media/evaluation.png)

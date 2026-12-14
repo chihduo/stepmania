@@ -1,13 +1,6 @@
 local c;
 local player = Var "Player";
-local function ShowProtiming()
-  if GAMESTATE:IsDemonstration() then
-    return false
-  else
-    return GetUserPrefB("UserPrefProtiming" .. ToEnumShortString(player));
-  end
-end;
-local bShowProtiming = ShowProtiming();
+local bShowProtiming = TimingStats.IsEnabled(player) or false;
 local ProtimingWidth = 240;
 local function MakeAverage( t )
 	local sum = 0;
@@ -52,6 +45,35 @@ local TNSFrames = {
 	TapNoteScore_W5 = 4;
 	TapNoteScore_Miss = 5;
 };
+
+-- Each 316px frame in Judgment Normal 2x6 has different transparent margins.
+-- Use the painted word width so the number sits as close to BAD as to FLAWLESS.
+local judgmentWidths = { [0] = 228, 200, 144, 124, 98 };
+local judgmentGap = 12;
+
+local function PositionJudgmentTiming(root, frame, word, offset, score)
+	local width = word:GetWidth();
+	if word:GetNumStates() == 12 and width == 316 then
+		width = judgmentWidths[TNSFrames[score]];
+	end
+	local extra = offset:GetZoomedWidth() + judgmentGap;
+	word:x(-extra / 2);
+	offset:x((width + judgmentGap) / 2);
+
+	-- Keep both players' labels on their own side, even during the pulse
+	-- and the horizontal stretch at the end of the judgment tween.
+	if GAMESTATE:GetNumPlayersEnabled() > 1 then
+		local field = root:GetParent();
+		local available = 2 * (math.abs(field:GetX() - SCREEN_CENTER_X) - 8);
+		local scale = math.abs(field:GetZoomX() * root:GetZoomX());
+		if available > 0 and scale > 0 then
+			local limit = available / (scale * (width + extra));
+			local peak = 0.9; -- JudgmentW1 through W4 entrance zoom
+			frame:basezoomx(math.min(1, limit / peak));
+			frame:zoomx(math.min(frame:GetZoomX(), math.max(peak, limit)));
+		end
+	end
+end
 
 local laneTimingZoom = 1.2;
 local laneTimingPeakZoom = laneTimingZoom * 1.1;
@@ -112,18 +134,22 @@ local t = Def.ActorFrame {};
 t[#t+1] = Def.ActorFrame {
 	Name = "JudgmentFeedback";
 	laneTiming;
-	LoadActor(THEME:GetPathG("Judgment","Normal")) .. {
+	-- Animate the word and the current tap together, independently of the lanes.
+	Def.ActorFrame {
 		Name="Judgment";
-		InitCommand=cmd(pause;visible,false);
-		OnCommand=THEME:GetMetric("Judgment","JudgmentOnCommand");
-		ResetCommand=cmd(finishtweening;stopeffect;visible,false);
-	};
-	LoadFont("Common Condensed") .. {
-		Name="ProtimingDisplay";
-		Text="";
 		InitCommand=cmd(visible,false);
-		OnCommand=THEME:GetMetric("Protiming","ProtimingOnCommand");
-		ResetCommand=cmd(finishtweening;stopeffect;visible,false);
+		OnCommand=THEME:GetMetric("Judgment","JudgmentOnCommand");
+		ResetCommand=cmd(finishtweening;stopeffect;basezoomx,1;visible,false);
+		LoadActor(THEME:GetPathG("Judgment","Normal")) .. {
+			Name="Word";
+			InitCommand=cmd(pause);
+		};
+		-- The 48px face has 36px capitals, matching the artwork at native
+		-- resolution. Slant it like the word instead of enlarging a 24px font.
+		LoadFont("_roboto condensed Bold 48px") .. {
+			Name="Offset";
+			InitCommand=cmd(visible,false;skewx,-0.18;y,-1;strokecolor,Color("Outline");shadowlength,0);
+		};
 	};
 	LoadFont("Common Condensed") .. {
 		Name="ProtimingAverage";
@@ -200,7 +226,9 @@ t[#t+1] = Def.ActorFrame {
 		if param.Player ~= player then return end;
 		if param.HoldNoteScore then return end;
 		
-		local iNumStates = c.Judgment:GetNumStates();
+		local word = c.Judgment:GetChild("Word");
+		local offset = c.Judgment:GetChild("Offset");
+		local iNumStates = word:GetNumStates();
 		local iFrame = TNSFrames[param.TapNoteScore];
 		
 		if not iFrame then return end
@@ -227,7 +255,7 @@ t[#t+1] = Def.ActorFrame {
 			bUseNegative = false;
 		end;
 		
-		if fTapNoteOffset ~= 1 then
+		if fTapNoteOffset and fTapNoteOffset ~= 1 then
 			-- we're safe, you can push the values
 			tTotalJudgments[#tTotalJudgments+1] = math.abs(fTapNoteOffset);
 --~ 			tTotalJudgments[#tTotalJudgments+1] = bUseNegative and fTapNoteOffset or math.abs( fTapNoteOffset );
@@ -235,27 +263,30 @@ t[#t+1] = Def.ActorFrame {
 		
 		self:playcommand("Reset");
 
-		c.Judgment:visible( true );
-		c.Judgment:setstate( iFrame );
-		JudgeCmds[param.TapNoteScore](c.Judgment);
-		
 		local showMeasuredTiming = bShowProtiming
 			and param.TapNoteScore ~= 'TapNoteScore_Miss'
 			and param.TapNoteOffset ~= nil
 			and param.FirstTrack ~= nil;
-		c.ProtimingDisplay:visible( false );
+		word:setstate(iFrame):x(0);
+		offset:visible(showMeasuredTiming);
+		c.Judgment:visible(true);
+		JudgeCmds[param.TapNoteScore](c.Judgment);
 		c.ProtimingAverage:visible( false );
 		c.TextDisplay:visible( false );
 
 		if showMeasuredTiming then
 			local signedMs = TimingStats.AddOffset(player, param.TapNoteOffset, param.Early);
+			local text = TimingStats.FormatOffset(signedMs);
+			local tint = TimingStats.GetDirectionColor(signedMs);
+			offset:settext(text):diffuse(tint);
+			PositionJudgmentTiming(self:GetParent(), c.Judgment, word, offset, param.TapNoteScore);
+
 			local column = param.FirstTrack + 1;
 			local laneOffset = c.LaneTiming:GetChild("TimingOffset" .. column);
 			if laneOffset then
 				-- The engine applies the judgment transform to this frame's parent.
 				PositionLaneTiming(self:GetParent(), laneOffset, column);
-				laneOffset:settext(TimingStats.FormatOffset(signedMs));
-				laneOffset:diffuse(TimingStats.GetDirectionColor(signedMs));
+				laneOffset:settext(text):diffuse(tint);
 				(cmd(finishtweening;visible,true;diffusealpha,1;zoom,laneTimingPeakZoom;decelerate,0.05;zoom,laneTimingZoom;sleep,0.55;linear,0.15;diffusealpha,0))(laneOffset);
 			end
 

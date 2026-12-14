@@ -411,6 +411,12 @@ The previous Normal preview had about 41 pixels between the score artwork and th
 
 Seven isolated native runs cover both presets, centered 4:3, P2, reverse with Mini, Classic and 640×480. At peak zoom the score-to-label clearance measures 7.7 pixels at 720p and 5.1 pixels at 480p. Four simultaneous labels, including 123 ms and 180 ms, retain eight player units of horizontal clearance. The reverse-with-Mini geometry matches the preceding capture. The fixture, measurements, and captures are under `out/gameplay-score-gap/`.
 
+## Current tap beside the judgment
+
+The shared Classic judgment actor now animates its sprite and a slanted 48px Roboto Condensed Bold readout in one frame. The game still draws each lane separately. The new display reuses the formatted timing and tint. Sprite ink widths determine the gap, and two-player scaling keeps each pair on its own side during the pulse and fade.
+
+Native Linux checks in `out/judgment-offset/` exercised the actual actor with early, late, zero, three-digit, unmeasured and missed taps, then checked a hold. They verify matching text and RGB, one timing sample per measured tap, centering after a miss, and peak separation. Cases include Chiikawa at 720p and 640×480, 4:3 versus, P2 reverse with Mini, Classic and an unset Pro Timing preference. An ordinary autoplay run on Timing Layers confirmed both readouts alongside the arrows and combo.
+
 ## Upload menu focus in the portable game
 
 Stock Windows build 23.1 displayed `>  Upload / Retry` after entering from the title menu. With the revised Chiikawa metrics, the packaged executable under Wine displayed the five plain labels. Down and Up wrapped correctly, Back returned to the title, and the large pink focus style followed the selection. The test used a read-only actor observer and disabled uploads. Linux checks also passed for all five selections at 16:9 and 4:3. The prior source fix in `bcb2773e3c` removes the prefix at its origin for future executables.
