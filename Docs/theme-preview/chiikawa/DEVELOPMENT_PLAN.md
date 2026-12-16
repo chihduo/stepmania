@@ -226,3 +226,11 @@ Completed: keep all receptor labels and pair the current measured offset with th
 ## Upload menu focus in the portable game
 
 Promote the reviewed plain-label engine change from `bcb2773e3c` and the single Chiikawa metrics update for existing build 23.1 installations. Check all five actions on the packaged executable.
+
+## Pad conversion and dancer preview
+
+Match the conversion panel and Footnotes preview to the existing pink menu header, cream background and brown footer. Use the engine's named actor commands for the preview and a theme palette for the wheel. Preserve the note skin and the blue and amber foot indicators.
+
+## Song wheel illustration placement
+
+Reserve a stable area for the song selection illustration to the left of all six difficulty rows. Preserve chart label width, both player markers and the existing random selection on entry.

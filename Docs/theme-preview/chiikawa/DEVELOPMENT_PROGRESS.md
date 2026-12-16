@@ -420,3 +420,11 @@ Native Linux checks in `out/judgment-offset/` exercised the actual actor with ea
 ## Upload menu focus in the portable game
 
 Stock Windows build 23.1 displayed `>  Upload / Retry` after entering from the title menu. With the revised Chiikawa metrics, the packaged executable under Wine displayed the five plain labels. Down and Up wrapped correctly, Back returned to the title, and the large pink focus style followed the selection. The test used a read-only actor observer and disabled uploads. Linux checks also passed for all five selections at 16:9 and 4:3. The prior source fix in `bcb2773e3c` removes the prefix at its origin for future executables.
+
+## Pad conversion and dancer preview
+
+Checked the wheel and preview on Linux with an isolated God Knows KB Edit 13 conversion at S3 B5. Tested the focused number, selected action, paused peak jump, moving arrows, stacked and side-by-side layouts, and reopening the panel. The saved version remained selected. Chiikawa passed at 800×600, 960×720 and 1280×720. Classic kept the original dark colors at 800×600. Build outputs stay under out/pad-colors-Ho1lLGvM. The main checkout contains the shared panel and preview hooks and the two final captures.
+
+## Song wheel illustration placement
+
+The six-row God Knows... wheel reproduced the overlap. The image now fits the left margin with eight theme units of clearance on both sides, including the P1 bounce. At 4:3 the list moves right by 36 units while P2 stays clear of the song wheel. Mipmaps preserve detail in the smaller cutouts. The native test covered 1280×720 and 960×720, changed difficulties and confirmed one illustration per visit. The Lua layout check covers 5:4 through ultrawide. Test captures are in out/wheel-art-HtRm4nPf/.
