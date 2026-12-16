@@ -12,9 +12,11 @@ class PadChartConversion final : public FootnotesEngine
 public:
 	~PadChartConversion() override { Stop(); }
 	void Begin(Steps& source, float musicRate, PadChartLimits requested = PadChartLimits::Current());
+	static RString SourceLabel(const Steps& source);
 	static void RestoreSaved(Song& song);
 	static bool DeleteSaved(Steps& version);
 	Steps* Publish(Steps& source); // Game thread, after completion. The song owns the result.
+	PadChartLimits Limits() const { return limits; }
 	float Rate() const { return rate; }
 	int ProgressPercent() const { return progress.load(std::memory_order_relaxed); }
 	bool Matches(float musicRate, PadChartLimits requested = PadChartLimits::Current()) const { return rate == musicRate && limits == requested; }

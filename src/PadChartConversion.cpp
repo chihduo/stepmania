@@ -353,6 +353,13 @@ bool PadChartConversion::DeleteSaved(Steps& version)
 	return true;
 }
 
+RString PadChartConversion::SourceLabel(const Steps& source)
+{
+	if(source.GetDifficulty() == Difficulty_Edit && !source.GetDescription().empty())
+		return source.GetDescription();
+	return DifficultyToString(source.GetDifficulty());
+}
+
 Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
 {
 	Song& song = *source.m_pSong;
@@ -371,7 +378,7 @@ Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
 	out->SetMaxBPM(source.GetMaxBPM());
 	out->SetNoteData(notes);
 	const RString label = source.GetDifficulty() == Difficulty_Edit ? source.GetDescription() : DifficultyToString(source.GetDifficulty());
-	out->SetChartName(label.empty() ? DifficultyToString(source.GetDifficulty()) : label);
+	out->SetChartName(SourceLabel(source));
 	// Profiles use the Edit description below to identify scores from earlier versions.
 	out->SetDifficultyAndDescription(Difficulty_Edit, ssprintf("Pad %.2fx [", rate) + key.substr(0,12) + "] " + label);
 	out->CalculateRadarValues(song.m_fMusicLengthSeconds);
@@ -381,6 +388,10 @@ Steps* PadChartConversion::AddToSong(Steps& source, const RString& path) const
 	out->padVersion.savedPath = path;
 	out->padVersion.rate = rate;
 	out->padVersion.limits = limits;
+	out->padVersion.peakSecond = peakSecond;
+	out->padVersion.peakFourSeconds = peakFourSeconds;
+	out->padVersion.retainedRows = total - dropped;
+	out->padVersion.totalRows = total;
 	out->padVersion.summary = ssprintf("Pad %.2fx | 0 fast beats | peak %d presses/1s, %d/4s | %d/%d rows retained (%d changed, %d dropped).",
 		rate, peakSecond, peakFourSeconds, total-dropped, total, changed, dropped);
 	song.AddSteps(out);

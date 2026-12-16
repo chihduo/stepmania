@@ -61,6 +61,7 @@ public:
 		float rate = 0;
 		PadChartLimits limits;
 		RString key, summary, savedPath;
+		int peakSecond = 0, peakFourSeconds = 0, retainedRows = 0, totalRows = 0;
 		bool Matches(float musicRate) const { return rate == musicRate; }
 		RString ChartName(const RString& sourceLabel) const;
 	} padVersion;

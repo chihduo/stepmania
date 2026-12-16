@@ -54,8 +54,9 @@ t[#t+1] = LoadFont("Common Normal") .. {
 			return
 		end
 		local hint = screen:GetFootnotesShortcut() .. "  Dancer demo     " .. screen:GetPadShortcut() .. "  Pad version"
+		hint = hint .. "     " .. THEME:GetString("ScreenSelectMusic", "PadSettingsHint")
 		if #GAMESTATE:GetEnabledPlayers() == 1 then hint = "F10  Replays     " .. hint end
-		self:settext(hint)
+		self:maxwidth((SCREEN_WIDTH - 32) / self:GetZoom()):settext(hint)
 	end,
 }
 
@@ -75,7 +76,7 @@ t[#t+1] = Def.ActorFrame {
 	end,
 	Def.Quad {
 		Name="Background",
-		InitCommand=function(self) self:halign(1):diffuse(color("#162135EE")) end,
+		InitCommand=function(self) self:halign(1):diffuse(THEME:GetMetric("ScreenSelectMusic","PadStatusColor")) end,
 	},
 	LoadFont("Common Normal") .. {
 		Name="Status",

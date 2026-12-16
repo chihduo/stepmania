@@ -7,6 +7,8 @@
 #include "Quad.h"
 #include "RageSound.h"
 
+AutoScreenMessage( SM_AdjustPadSettings );
+
 class Steps;
 class Style;
 class FootnotesNoteField;
@@ -34,7 +36,10 @@ public:
 	bool Input(const InputEventPlus& input) override;
 private:
 	enum State { Preparing, Playing, Paused, Finished, Error };
-	void Play();
+	void Play(float second);
+	void Seek(float second);
+	void Sample(float audioSecond, float delta, bool seeking);
+	void RefreshTime();
 	void Fail(const RString& message);
 	void RefreshHelp();
 	void ApplyLayout();
@@ -46,6 +51,10 @@ private:
 	bool m_StyleChanged = false, m_WheelUsesStepTiming = true;
 	float m_WheelSecond = 0;
 	BitmapText m_Title, m_Chart, m_Notice, m_Help, m_LayoutLabel;
+	BitmapText m_Time, m_Stats, m_Peak;
+	float m_Position = 0, m_PeakSecond = 0;
+	int m_DisplayedSecond = -1;
+	bool m_CanAdjust = false;
 	FootnotesDancer m_Dancer;
 	RageSound m_Music;
 	FootnotesPlaybackClock m_Clock;

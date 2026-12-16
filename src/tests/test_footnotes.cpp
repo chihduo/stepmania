@@ -1,6 +1,7 @@
 // Headless checks for the game-facing dancer and the audio chain used by keyed charts.
 #include "global.h"
 #include "FootnotesDancer.h"
+#include "FootnotesNoteField.h"
 #include "FootnotesLandings.h"
 #include "PadChartConversion.h"
 #include "StepsUtil.h"
@@ -106,6 +107,17 @@ static void CheckFootingPlanner()
 	JS_FreeRuntime(runtime);
 }
 
+static void CheckPreviewPeak()
+{
+	// A jump contributes two presses. The four-second endpoint is exclusive,
+	// and an equally busy later passage must not move the preview target.
+	assert(FootnotesNoteField::DensestFourSeconds({1, 5, 5, 9, 9}, 1) == 5);
+	assert(FootnotesNoteField::DensestFourSeconds({1, 5, 5, 9, 9}, 1.25f) == 5);
+	assert(FootnotesNoteField::DensestFourSeconds({1, 5, 5, 12, 12}, 1.25f) == 1);
+	assert(FootnotesNoteField::DensestFourSeconds({-1, 0, 2, 2, 2.5f}, .5f) == 2);
+	assert(FootnotesNoteField::DensestFourSeconds({-1, 0, 6}, 1) == -1);
+}
+
 static void CheckPadConversion()
 {
 	Song song;
@@ -167,6 +179,10 @@ static void CheckPadConversion()
 	assert(first.Matches(1) && out->padVersion.Matches(1));
 	assert(out->padVersion.limits.sustained == 4 && out->padVersion.limits.burst == 6);
 	assert(out->GetDisplayDescription() == "Keyboard - S4 B6");
+	assert(out->padVersion.ChartName(PadChartConversion::SourceLabel(*source)) == out->GetDisplayDescription());
+	// Rows 1, 3, 4, 7, 7.125 and 12 have presses. Row 9 has only a fake and a keysound.
+	assert(out->padVersion.totalRows == 6 && out->padVersion.retainedRows == 5);
+	assert(out->padVersion.limits.AllowsPeaks(out->padVersion.peakSecond, out->padVersion.peakFourSeconds));
 	assert(source->GetDisplayDescription() == "Keyboard");
 	assert(out->GetDescription() == "Pad 1.00x [" + first.Key().substr(0, 12) + "] Keyboard");
 	assert(out->GetMusicFile() == source->GetMusicFile() && out->GetCredit() == source->GetCredit());
@@ -299,6 +315,19 @@ static void CheckPadConversion()
 	assert(reopened.GetAllSteps().size() == 4);
 	Steps* restoredLimited = limitedID.ToSteps(&reopened, true);
 	assert(restoredLimited && restoredLimited->padVersion.source == authored);
+	assert(restoredLimited->padVersion.peakSecond == limited->padVersion.peakSecond);
+	assert(restoredLimited->padVersion.peakFourSeconds == limited->padVersion.peakFourSeconds);
+	assert(restoredLimited->padVersion.retainedRows == limited->padVersion.retainedRows);
+	assert(restoredLimited->padVersion.totalRows == limited->padVersion.totalRows);
+	// A wheel request can override both preferences without changing them.
+	PadChartConversion wheel;
+	wheel.Begin(*authored, 1, limited->padVersion.limits);
+	assert(wheel.Limits() == limited->padVersion.limits && !wheel.Matches(1));
+	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+	while(!wheel.Done() && std::chrono::steady_clock::now() < deadline)
+		std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	assert(wheel.Done() && wheel.Publish(*authored) == restoredLimited);
+	assert(PadChartLimits::Current() == normal->padVersion.limits);
 	assert(restoredLimited->GetDisplayDescription() == limited->GetDisplayDescription());
 	auto* showNormalRate = Preference<bool>::GetPreferenceByName("PadConversionShowNormalRate");
 	assert(showNormalRate && !showNormalRate->Get());
@@ -472,6 +501,7 @@ int main(int argc, char** argv)
 	assert(dancer.Sample(dancer.RestTime()));
 	assert(dancer.Warning().empty());
 	dancer.Close();
+	CheckPreviewPeak();
 	CheckPadConversion();
 	return 0;
 }

@@ -234,11 +234,22 @@ void ScreenSelectMusic::Init()
 	m_soundOptionsChange.Load( THEME->GetPathS(m_sName,"options") );
 	m_soundLocked.Load( THEME->GetPathS(m_sName,"locked") );
 
+	m_PadSettings.Load(THEME->GetPathG("ScreenSelectMusic", "pad settings"));
+	m_PadSettings->SetVisible(false);
+	m_PadSettings->SetDrawOrder(1000);
+	AddChild(m_PadSettings);
+
 	this->SortByDrawOrder();
 }
 
 void ScreenSelectMusic::BeginScreen()
 {
+	m_PadSettings->SetVisible(false);
+	m_PadJob.reset();
+	m_bPreviewAfterConversion = false;
+	m_PadSelection = nullptr;
+	m_PadError.clear();
+	FOREACH_PlayerNumber(p) m_PadSelectChord[p] = false;
 	g_ScreenStartedLoadingAt.Touch();
 	m_timerIdleComment.GetDeltaTime();
 
@@ -413,6 +424,10 @@ void ScreenSelectMusic::Update( float fDeltaTime )
 	ScreenWithMenuElements::Update( fDeltaTime );
 
 	CheckBackgroundRequests( false );
+	if(m_PadSettings->GetVisible() && ScreenFootnotes::SelectedSteps() != m_PadSelection) {
+		m_PadSettings->SetVisible(false);
+		ResetTimer();
+	}
 	PollPadConversion();
 }
 
@@ -438,8 +453,81 @@ void ScreenSelectMusic::SelectPadSteps(PlayerNumber pn, Steps* steps)
 	MESSAGEMAN->Broadcast("PadVersionChanged");
 }
 
-void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection)
+void ScreenSelectMusic::OpenPadSettings()
 {
+	if(m_PadJob) { SCREENMAN->SystemMessage(GetPadStatus()); return; }
+	if(IsTransitioning() || m_SelectionState == SelectionState_Finalized || !m_MusicWheel.IsSettled()) return;
+	FOREACH_HumanPlayer(p)
+		if(USE_OPTIONS_LIST && m_OptionsList[p].IsOpened()) return;
+	Steps* selected = ScreenFootnotes::SelectedSteps();
+	if(!selected || selected->m_pSong != m_MusicWheel.GetSelectedSong() ||
+		selected->m_StepsType != StepsType_dance_single) {
+		SCREENMAN->SystemMessage("Choose a Dance Single chart to make a pad version.");
+		return;
+	}
+	m_MusicWheel.Move(0);
+	if(m_MenuTimer) m_MenuTimer->Pause();
+	m_PadSelection = selected;
+	m_PadError.clear();
+	m_DraftLimits = selected->padVersion.source ? selected->padVersion.limits : GAMESTATE->m_PadChartLimits;
+	m_PadOption = Preview;
+	m_PadSettings->SetVisible(true);
+	RefreshPadSettings();
+}
+
+void ScreenSelectMusic::RefreshPadSettings()
+{
+	const Steps& source = m_PadSelection->padVersion.source ? *m_PadSelection->padVersion.source : *m_PadSelection;
+	const RString label = PadChartConversion::SourceLabel(source);
+	Steps::PadVersion draft;
+	draft.rate = GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate;
+	draft.limits = m_DraftLimits;
+	Message settings("PadSettings");
+	settings.SetParam("Song", source.m_pSong->GetDisplayFullTitle());
+	settings.SetParam("Source", ssprintf("%s %d", label.c_str(), source.GetMeter()));
+	settings.SetParam("Name", draft.ChartName(label));
+	settings.SetParam("Rate", draft.rate);
+	settings.SetParam("Sustained", m_DraftLimits.sustained);
+	settings.SetParam("Burst", m_DraftLimits.burst);
+	settings.SetParam("Focus", int(m_PadOption) + 1);
+	m_PadSettings->HandleMessage(settings);
+}
+
+void ScreenSelectMusic::HandlePadSettings(const InputEventPlus& input)
+{
+	if(input.type != IET_FIRST_PRESS && input.type != IET_REPEAT) return;
+	if(ScreenFootnotes::SelectedSteps() != m_PadSelection) return;
+	const auto pressed = [&](DeviceButton key, GameButton menu) {
+		return input.DeviceI == DeviceInput(DEVICE_KEYBOARD, key) || input.MenuI == menu;
+	};
+	if(pressed(KEY_UP, GAME_BUTTON_UP) || pressed(KEY_DOWN, GAME_BUTTON_DOWN)) {
+		// Holding Down to open the panel must not walk through its actions.
+		if(input.type == IET_REPEAT) return;
+		const int dir = pressed(KEY_UP, GAME_BUTTON_UP) ? -1 : 1;
+		m_PadOption = PadOption((m_PadOption + dir + NumPadOptions) % NumPadOptions);
+	} else if(pressed(KEY_LEFT, GAME_BUTTON_LEFT) || pressed(KEY_RIGHT, GAME_BUTTON_RIGHT)) {
+		if(m_PadOption != Sustained && m_PadOption != Burst) return;
+		int& value = m_PadOption == Sustained ? m_DraftLimits.sustained : m_DraftLimits.burst;
+		const int dir = pressed(KEY_LEFT, GAME_BUTTON_LEFT) ? -1 : 1;
+		value = clamp(value + dir, 1, 10);
+	} else if(input.type == IET_FIRST_PRESS &&
+		(pressed(KEY_ENTER, GAME_BUTTON_START) || pressed(KEY_ESC, GAME_BUTTON_BACK))) {
+		m_PadSettings->SetVisible(false);
+		if(pressed(KEY_ESC, GAME_BUTTON_BACK) || m_PadOption == CancelPad) {
+			ResetTimer();
+			return;
+		}
+		GAMESTATE->m_PadChartLimits = m_DraftLimits;
+		StartPadConversion(GAMESTATE->GetMasterPlayerNumber(), m_PadSelection, m_DraftLimits, m_PadOption != GenerateOnly);
+		return;
+	} else return;
+	RefreshPadSettings();
+}
+
+void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection, PadChartLimits limits, bool preview)
+{
+	m_bPreviewAfterConversion = preview;
+	if(m_MenuTimer) m_MenuTimer->Pause();
 	m_PadError.clear();
 	m_PadSelection = selection;
 	m_PadPlayer = pn;
@@ -447,16 +535,22 @@ void ScreenSelectMusic::StartPadConversion(PlayerNumber pn, Steps* selection)
 	m_iPadProgress = 0;
 	Steps* source = selection->padVersion.source ? selection->padVersion.source : selection;
 	LOG->Trace("Preparing pad version: %s at %.2fx", source->m_pSong->GetDisplayFullTitle().c_str(), GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate);
-	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate,
-		selection->padVersion.source ? selection->padVersion.limits : PadChartLimits::Current());
+	m_PadJob->Begin(*source, GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate, limits);
+	MESSAGEMAN->Broadcast("PadVersionChanged");
+}
+
+void ScreenSelectMusic::CancelPadConversion()
+{
+	m_PadJob.reset();
+	m_bPreviewAfterConversion = false;
+	ResetTimer();
 	MESSAGEMAN->Broadcast("PadVersionChanged");
 }
 
 void ScreenSelectMusic::TogglePadVersion(PlayerNumber pn)
 {
 	if(m_PadJob) {
-		m_PadJob.reset();
-		MESSAGEMAN->Broadcast("PadVersionChanged");
+		CancelPadConversion();
 		return;
 	}
 	if(pn == PLAYER_INVALID || m_SelectionState == SelectionState_Finalized) return;
@@ -467,7 +561,7 @@ void ScreenSelectMusic::TogglePadVersion(PlayerNumber pn)
 		return;
 	}
 	if(selected->padVersion.source) SelectPadSteps(pn, selected->padVersion.source);
-	else StartPadConversion(pn, selected);
+	else StartPadConversion(pn, selected, GAMESTATE->m_PadChartLimits, false);
 }
 
 void ScreenSelectMusic::PollPadConversion()
@@ -475,14 +569,14 @@ void ScreenSelectMusic::PollPadConversion()
 	if(!m_PadJob) return;
 	if(m_PadSelection != GAMESTATE->m_pCurSteps[m_PadPlayer] ||
 		!m_MusicWheel.GetSelectedSong() || m_MusicWheel.GetSelectedSong() != GAMESTATE->m_pCurSong ||
-		m_SelectionState == SelectionState_Finalized) {
-		m_PadJob.reset();
-		MESSAGEMAN->Broadcast("PadVersionChanged");
+		m_SelectionState == SelectionState_Finalized || IsTransitioning()) {
+		CancelPadConversion();
 		return;
 	}
-	if(!m_PadJob->Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate,
-		m_PadSelection->padVersion.source ? m_PadSelection->padVersion.limits : PadChartLimits::Current())) {
-		StartPadConversion(m_PadPlayer, m_PadSelection);
+	if(SCREENMAN->GetTopScreen() != this) return;
+	// A job owns its requested limits, even when tuning a saved version with different limits.
+	if(m_PadJob->Rate() != GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate) {
+		StartPadConversion(m_PadPlayer, m_PadSelection, m_PadJob->Limits(), m_bPreviewAfterConversion);
 		return;
 	}
 	if(!m_PadJob->Done()) {
@@ -500,11 +594,18 @@ void ScreenSelectMusic::PollPadConversion()
 		LOG->Warn("Pad conversion: %s", m_PadError.c_str());
 		SCREENMAN->SystemMessage(m_PadError);
 	}
+	const bool preview = m_bPreviewAfterConversion;
+	m_bPreviewAfterConversion = false;
 	m_PadJob.reset();
 	if(result) {
 		SelectPadSteps(m_PadPlayer, result);
+		if(preview && ScreenFootnotes::SelectedSteps() == result) {
+			OpenFootnotes();
+			return;
+		}
 		SCREENMAN->SystemMessage("100%   " + result->padVersion.summary);
 	} else MESSAGEMAN->Broadcast("PadVersionChanged");
+	ResetTimer();
 }
 
 void ScreenSelectMusic::ConfirmPadDeletion()
@@ -543,7 +644,7 @@ void ScreenSelectMusic::OpenFootnotes()
 		return;
 	}
 	if(steps->padVersion.source && !steps->padVersion.Matches(GAMESTATE->m_SongOptions.GetPreferred().m_fMusicRate)) {
-		StartPadConversion(GAMESTATE->GetMasterPlayerNumber(), steps);
+		StartPadConversion(GAMESTATE->GetMasterPlayerNumber(), steps, steps->padVersion.limits, true);
 		return;
 	}
 	if(!FootnotesDancer::Layout(*steps)) {
@@ -554,11 +655,35 @@ void ScreenSelectMusic::OpenFootnotes()
 		(g_bSampleMusicWaiting || SOUND->GetMusicPath() == m_sSampleMusicToPlay);
 	g_bSampleMusicWaiting = false;
 	m_MusicWheel.Move(0);
+	if(m_MenuTimer) m_MenuTimer->Pause();
 	SCREENMAN->AddNewScreenToTop("ScreenFootnotes", SM_FootnotesClosed);
 }
 
 bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 {
+	// Keep the opening chord and panel navigation out of the difficulty and sort code queues.
+	if(input.pn != PLAYER_INVALID && input.MenuI == GAME_BUTTON_SELECT && input.type == IET_RELEASE &&
+		(m_PadSelectChord[input.pn] || m_PadSettings->GetVisible())) {
+		m_PadSelectChord[input.pn] = false;
+		m_bAcceptSelectRelease[input.pn] = false;
+		UpdateSelectButton(input.pn, false);
+		return true;
+	}
+	if(m_PadSettings->GetVisible()) {
+		HandlePadSettings(input);
+		return true;
+	}
+	if(input.pn != PLAYER_INVALID && (input.MenuI == GAME_BUTTON_UP || input.MenuI == GAME_BUTTON_DOWN) &&
+		!IsTransitioning() && m_SelectionState != SelectionState_Finalized &&
+		INPUTMAPPER->IsBeingPressed(GAME_BUTTON_SELECT, input.pn)) {
+		if(input.type == IET_FIRST_PRESS) {
+			m_PadSelectChord[input.pn] = true;
+			m_bAcceptSelectRelease[input.pn] = false;
+			if(input.MenuI == GAME_BUTTON_DOWN) OpenPadSettings();
+			else TogglePadVersion(input.pn);
+		}
+		return true;
+	}
 	if(input.DeviceI == DeviceInput(DEVICE_KEYBOARD, KEY_DEL)) {
 		const bool ctrl = INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LCTRL), &input.InputList) ||
 			INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_RCTRL), &input.InputList);
@@ -579,8 +704,9 @@ bool ScreenSelectMusic::InputShortcut(const InputEventPlus& input)
 		const auto down = [&](DeviceButton key) {
 			return INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, key), &input.InputList);
 		};
-		if((down(KEY_LCTRL) || down(KEY_RCTRL)) && (down(KEY_LSHIFT) || down(KEY_RSHIFT))) {
-			TogglePadVersion(GAMESTATE->GetMasterPlayerNumber());
+		if(down(KEY_LSHIFT) || down(KEY_RSHIFT)) {
+			if(down(KEY_LCTRL) || down(KEY_RCTRL)) TogglePadVersion(GAMESTATE->GetMasterPlayerNumber());
+			else OpenPadSettings();
 			return true;
 		}
 	}
@@ -659,18 +785,6 @@ bool ScreenSelectMusic::Input( const InputEventPlus &input )
 			else OpenFootnotes();
 			return true;
 		}
-		if(input.pn != PLAYER_INVALID && input.MenuI == GAME_BUTTON_UP && input.type == IET_FIRST_PRESS &&
-			INPUTMAPPER->IsBeingPressed(GAME_BUTTON_SELECT, input.pn)) {
-			m_PadSelectChord[input.pn] = true;
-			m_bAcceptSelectRelease[input.pn] = false;
-			TogglePadVersion(input.pn);
-			return true;
-		}
-		if(input.pn != PLAYER_INVALID && m_PadSelectChord[input.pn] && input.MenuI == GAME_BUTTON_SELECT && input.type == IET_RELEASE) {
-			m_PadSelectChord[input.pn] = false;
-			UpdateSelectButton(input.pn, false);
-			return true;
-		}
 
 		bool bHoldingCtrl = 
 		INPUTFILTER->IsBeingPressed(DeviceInput(DEVICE_KEYBOARD, KEY_LCTRL)) ||
@@ -689,6 +803,8 @@ bool ScreenSelectMusic::Input( const InputEventPlus &input )
 			Song* to_reload= m_MusicWheel.GetSelectedSong();
 			if(to_reload)
 			{
+				if(m_PadJob) CancelPadConversion();
+				m_PadSelection = nullptr;
 				to_reload->ReloadFromSongDir();
 				AfterMusicChange();
 				return true;
@@ -1379,11 +1495,17 @@ void ScreenSelectMusic::HandleMessage( const Message &msg )
 
 void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 {
-	if(SM == SM_FootnotesClosed)
+	if(SM == SM_AdjustPadSettings)
 	{
+		OpenPadSettings();
+	}
+	else if(SM == SM_FootnotesClosed)
+	{
+		if(!m_PadSettings->GetVisible()) ResetTimer();
 		// Resume the preview without reselecting the song or resetting the chosen difficulty.
 		g_StartedLoadingAt.Touch();
 		g_bSampleMusicWaiting = m_bResumeSampleAfterFootnotes;
+		MESSAGEMAN->Broadcast("PadVersionChanged");
 	}
 	else if(SM == SM_ReplayBrowserClosed)
 	{
@@ -1395,6 +1517,7 @@ void ScreenSelectMusic::HandleScreenMessage( const ScreenMessage SM )
 	}
 	else if( SM == SM_MenuTimer )
 	{
+		if(m_PadSettings->GetVisible() || m_PadJob || SCREENMAN->GetTopScreen() != this) return;
 		if( m_MusicWheel.IsRouletting() )
 		{
 			MenuStart( InputEventPlus() );

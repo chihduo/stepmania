@@ -15,6 +15,7 @@
 #include "TimingData.h"
 #include "GameInput.h"
 #include "OptionsList.h"
+#include "PadChartLimits.h"
 #include <memory>
 
 class PadChartConversion;
@@ -72,7 +73,11 @@ protected:
 	void OpenFootnotes();
 	void TogglePadVersion(PlayerNumber pn);
 	void ConfirmPadDeletion();
-	void StartPadConversion(PlayerNumber pn, Steps* selection);
+	void OpenPadSettings();
+	void RefreshPadSettings();
+	void HandlePadSettings(const InputEventPlus& input);
+	void StartPadConversion(PlayerNumber pn, Steps* selection, PadChartLimits limits, bool preview);
+	void CancelPadConversion();
 	void PollPadConversion();
 	void SelectPadSteps(PlayerNumber pn, Steps* steps);
 
@@ -157,6 +162,11 @@ protected:
 	bool			m_bGoToOptions;
 	RString			m_sSampleMusicToPlay;
 	bool m_bResumeSampleAfterFootnotes = false;
+	enum PadOption { Sustained, Burst, Preview, GenerateOnly, CancelPad, NumPadOptions };
+	AutoActor m_PadSettings;
+	PadOption m_PadOption = Preview;
+	PadChartLimits m_DraftLimits;
+	bool m_bPreviewAfterConversion = false;
 	std::unique_ptr<PadChartConversion> m_PadJob;
 	int m_iPadProgress = 0;
 	Steps* m_PadSelection = nullptr;

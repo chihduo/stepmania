@@ -5,6 +5,7 @@
 #include "Difficulty.h"
 #include "GameConstantsAndTypes.h"
 #include "GameplayRate.h"
+#include "PadChartLimits.h"
 #include "Grade.h"
 #include "MessageManager.h"
 #include "ModsGroup.h"
@@ -120,6 +121,7 @@ public:
 	Difficulty GetClosestShownDifficulty( PlayerNumber pn ) const;
 	Difficulty GetEasiestStepsDifficulty() const;
 	Difficulty GetHardestStepsDifficulty() const;
+	PadChartLimits m_PadChartLimits; // Wheel adjustments last until the next game.
 	RageTimer		m_timeGameStarted;	// from the moment the first player pressed Start
 	LuaTable		*m_Environment;
 
