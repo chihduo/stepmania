@@ -129,6 +129,10 @@ int main(int argc, char** argv)
 	ReplayData::RestoreScore(frame[7], STATSMAN->m_CurStageStats.m_player[PLAYER_1]);
 	assert(STATSMAN->m_CurStageStats.m_player[PLAYER_1].m_iScore == 987654);
 	// Exercise every persistence entrance that a gameplay completion path uses.
+	STATSMAN->m_CurStageStats.m_SongCompletion.state = StageStats::SongCompletion::ReachedEnd;
+	const int songsPlayed = machine->m_iNumTotalSongsPlayed;
+	StatsManager::RecordCompletedSong(STATSMAN->m_CurStageStats);
+	assert(machine->m_iNumTotalSongsPlayed == songsPlayed);
 	GAMESTATE->BeginStage(); GAMESTATE->CommitStageStats(); GAMESTATE->FinishStage(); GAMESTATE->CancelStage();
 	GAMESTATE->SaveCurrentSettingsToProfile(PLAYER_1);
 	STATSMAN->m_CurStageStats.FinalizeScores(false);

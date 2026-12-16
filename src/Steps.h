@@ -2,6 +2,7 @@
 #define STEPS_H
 
 #include "Attack.h"
+#include "PadChartLimits.h"
 #include "GameConstantsAndTypes.h"
 #include "PlayerNumber.h"
 #include "Grade.h"
@@ -54,11 +55,17 @@ public:
 	void Compress() const;
 	void Decompress() const;
 	void Decompress();
-	/** 
-	 * @brief Determine if these steps were created by the autogenerator.
-	 * @return true if they were, false otherwise.
-	 */
-	bool IsAutogen() const				{ return parent != nullptr; }
+	// Populated only on a generated pad arrangement owned by the same song.
+	struct PadVersion {
+		Steps* source = nullptr;
+		float rate = 0;
+		PadChartLimits limits;
+		RString key, summary, savedPath;
+		int peakSecond = 0, peakFourSeconds = 0, retainedRows = 0, totalRows = 0;
+		bool Matches(float musicRate) const { return rate == musicRate; }
+		RString ChartName(const RString& sourceLabel) const;
+	} padVersion;
+	bool IsAutogen() const				{ return parent != nullptr || padVersion.source != nullptr; }
 
 	/**
 	 * @brief Determine if this set of Steps is an edit.
@@ -84,6 +91,7 @@ public:
 	 * @return the description used for this edit.
 	 */
 	RString GetDescription() const			{ return Real()->m_sDescription; }
+	RString GetDisplayDescription() const		{ return padVersion.source ? GetChartName() : GetDescription(); }
 	/**
 	 * @brief Retrieve the ChartStyle used for this chart.
 	 * @return the description used for this chart.
@@ -111,7 +119,11 @@ public:
 	/** @brief The stringified list of attacks. */
 	vector<RString> m_sAttackString;
 
-	RString GetChartName() const			{ return parent ? Real()->GetChartName() : this->chartName; }
+	RString GetChartName() const
+	{
+		if (parent) return parent->GetChartName();
+		return padVersion.source ? padVersion.ChartName(chartName) : chartName;
+	}
 	void SetChartName(const RString name)	{ this->chartName = name; }
 	void SetFilename( RString fn )			{ m_sFilename = fn; }
 	RString GetFilename() const			{ return m_sFilename; }
@@ -255,7 +267,7 @@ private:
 	bool                m_bAreCachedRadarValuesJustLoaded;
 	/** @brief The name of the person who created the Steps. */
 	RString				m_sCredit;
-	/** @brief The name of the chart. */
+	/** @brief The chart name, or the source label for a converted pad chart. */
 	RString chartName;
 	/** @brief How is the BPM displayed for this chart? */
 	DisplayBPM displayBPMType;

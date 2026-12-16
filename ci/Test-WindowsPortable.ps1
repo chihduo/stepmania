@@ -25,6 +25,7 @@ $requiredFiles = @(
     "Data/splash.png",
     "Data/Defaults.ini",
     "Data/Footnotes/dancer.js",
+    "Themes/_fallback/Sounds/GameplayAssist step click.wav",
     "Songs/instructions.txt"
 )
 
@@ -216,6 +217,11 @@ try {
 
     if ($versionNode.InnerText -notmatch '^StepMania6\.0(?:[.-]|$)') {
         throw "The runtime still reports an unexpected version: $($versionNode.InnerText)"
+    }
+    if ($null -eq $luaDocument.SelectSingleNode(
+        "/sm:Lua/sm:Classes/sm:Class[@name='SongOptions']/sm:Function[@name='AssistStepClick']", $namespaceManager
+    )) {
+        throw "The executable does not expose the Step Click option required by the packaged Assist menu."
     }
 
     # The smoke preferences deliberately omit Theme. Check what startup selected

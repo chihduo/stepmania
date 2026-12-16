@@ -10,6 +10,7 @@
 #include "RageTypes.h"
 #include "Steps.h"
 #include <set>
+#include <memory>
 
 class Style;
 class StepsID;
@@ -438,6 +439,7 @@ public:
 	 * We are responsible for deleting the memory pointed to by pSteps!
 	 * @param pSteps the new steps. */
 	void AddSteps( Steps* pSteps );
+	void UnlistPadVersion(Steps& steps);
 	void DeleteSteps( const Steps* pSteps, bool bReAutoGen = true );
 
 	void FreeAllLoadedFromProfile( ProfileSlot slot = ProfileSlot_Invalid, const set<Steps*> *setInUse = nullptr );
@@ -475,6 +477,8 @@ private:
 	std::array<vector<Steps *>, NUM_StepsType> m_vpStepsByType;
 	/** @brief the Steps that are of unrecognized Styles. */
 	vector<Steps*> m_UnknownStyleSteps;
+	// Stage results and theme actors can still reference a deleted wheel entry.
+	vector<std::shared_ptr<Steps>> m_UnlistedPadSteps;
 };
 
 #endif

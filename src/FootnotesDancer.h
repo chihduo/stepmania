@@ -22,7 +22,6 @@ public:
 	float StartTime() const;
 	float RestTime() const;
 	const RString& Error() const;
-	const RString& Coaching() const;
 	const RString& Warning() const;
 	void Orbit(float azimuth, float elevation);
 	void Zoom(float factor);

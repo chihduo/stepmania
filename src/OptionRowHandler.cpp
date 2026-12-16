@@ -595,7 +595,7 @@ public:
 				if( dc == Difficulty_Edit )
 				{
 					if( pSteps )
-						s = pSteps->GetDescription();
+						s = pSteps->GetDisplayDescription();
 					else
 						s = "NewEdit";
 				}

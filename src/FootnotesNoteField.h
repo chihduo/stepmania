@@ -16,7 +16,9 @@ public:
 	FootnotesNoteField(Steps& steps, PlayerNumber pn, const RectF& sideBounds);
 	~FootnotesNoteField() override;
 	void SetLayout(const RectF& bounds, bool dancerAbove);
-	void Sample(float second, float delta);
+	void Sample(float second, float delta, bool seeking = false);
+	float PeakStart(float rate) const;
+	static float DensestFourSeconds(const vector<float>& pressSeconds, float rate);
 protected:
 	void DrawPrimitives() override;
 private:

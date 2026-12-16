@@ -44,15 +44,17 @@ public:
 class TestMusicWheel : public MusicWheel
 {
 public:
-	TestMusicWheel()
+	explicit TestMusicWheel(const RString& layout = "MusicWheel")
 	{
-		NUM_WHEEL_ITEMS_TO_DRAW.Load("MusicWheel", "NumWheelItems");
+		NUM_WHEEL_ITEMS_TO_DRAW.Load(layout, "NumWheelItems");
+		PAGE_VIEWPORT_TOP.Load(layout, "PageViewportTop");
+		PAGE_VIEWPORT_BOTTOM.Load(layout, "PageViewportBottom");
 		REMIND_WHEEL_POSITIONS.Load("MusicWheel", "RemindWheelPositions");
 		HIDE_INACTIVE_SECTIONS.Load("MusicWheel", "OnlyShowActiveSection");
 		HIDE_ACTIVE_SECTION_TITLE.Load("MusicWheel", "HideActiveSectionTitle");
 		SORT_ORDERS.Load("MusicWheel", "SortOrders");
-		m_exprItemTransformFunction.SetFromReference(THEME->GetMetricR("MusicWheel", "ItemTransformFunction"));
-		for(int i = 0; i < 3; ++i)
+		m_exprItemTransformFunction.SetFromReference(THEME->GetMetricR(layout, "ItemTransformFunction"));
+		for(int i = 0; i < NUM_WHEEL_ITEMS; ++i)
 			m_WheelBaseItems.push_back(new WheelItemBase("Test"));
 		m_iSelection = 0;
 		m_Moving = 0;
@@ -100,6 +102,23 @@ public:
 		assert(m_WheelState == STATE_SELECTING);
 	}
 
+	void PageFixture(const vector<WheelItemDataType>& rows, int selection, Song* song)
+	{
+		GAMESTATE->m_SortOrder.Set(SORT_GROUP);
+		m_CurWheelItemData.clear();
+		for(auto type : rows)
+		{
+			Add(SORT_GROUP, type, type == WheelItemDataType_Song ? song : nullptr, "");
+			m_CurWheelItemData.push_back(m__WheelItemDatas[SORT_GROUP].back());
+		}
+		m_iSelection = selection;
+		if(!rows.empty())
+			RebuildWheelItems();
+	}
+
+	void ScrollOffset(float offset) { m_fPositionOffsetFromSelection = offset; }
+	void SetWheelState(WheelState state) { m_WheelState = state; }
+
 	void RememberHighlight()
 	{
 		// ScreenSelectMusic::AfterMusicChange runs on queued SM_SongChanged.
@@ -132,6 +151,70 @@ static void CheckSong(TestMusicWheel& wheel, Song* expected, const char* scenari
 			<< (actual ? actual->m_sMainTitle + " / " + actual->m_sArtist : "<section>") << std::endl;
 		std::abort();
 	}
+}
+
+static void CheckPaging(Song* song)
+{
+	const auto S = WheelItemDataType_Song;
+	vector<WheelItemDataType> songs(40, S);
+	TestMusicWheel seven("SevenRows");
+	seven.SetY(240);
+	seven.PageFixture(songs, 13, song);
+	assert(seven.PageToNextSong(1) && seven.GetCurrentIndex() == 17); // visible: 10..16
+	assert(seven.PageToNextSong(1) && seven.GetCurrentIndex() == 21);
+	assert(seven.PageToNextSong(-1) && seven.GetCurrentIndex() == 17);
+	seven.PageFixture(songs, 13, song);
+	assert(seven.PageToNextSong(-1) && seven.GetCurrentIndex() == 9);
+
+	// The stock 720p wheel has 15 actors, but only centers at -3..+4
+	// are readable between its header and footer. Account for ongoing scroll.
+	TestMusicWheel stock("StockLayout");
+	stock.SetY(348);
+	stock.PageFixture(songs, 13, song);
+	assert(stock.PageToNextSong(1) && stock.GetCurrentIndex() == 18);
+	stock.PageFixture(songs, 13, song);
+	assert(stock.PageToNextSong(-1) && stock.GetCurrentIndex() == 9);
+	stock.PageFixture(songs, 13, song);
+	stock.ScrollOffset(0.75f);
+	assert(stock.PageToNextSong(1) && stock.GetCurrentIndex() == 17);
+	assert(stock.IsSettled());
+	stock.SetZoomY(2);
+	stock.PageFixture(songs, 13, song);
+	assert(stock.PageToNextSong(1) && stock.GetCurrentIndex() == 16);
+
+	// Skip non-songs, even a run longer than the actor pool; wrap both ways.
+	auto mixed = songs;
+	std::fill(mixed.begin() + 17, mixed.begin() + 31, WheelItemDataType_Section);
+	mixed[31] = WheelItemDataType_Random;
+	mixed[32] = WheelItemDataType_Portal;
+	mixed[33] = WheelItemDataType_Roulette;
+	seven.PageFixture(mixed, 13, song);
+	assert(seven.PageToNextSong(1) && seven.GetCurrentIndex() == 34);
+	assert(seven.PageToNextSong(-1) && seven.GetCurrentIndex() == 16);
+	seven.PageFixture(songs, 38, song);
+	assert(seven.PageToNextSong(1) && seven.GetCurrentIndex() == 2);
+	assert(seven.PageToNextSong(-1) && seven.GetCurrentIndex() == 38);
+
+	for(int n : {0, 1, 5, 7})
+	{
+		seven.PageFixture(vector<WheelItemDataType>(n, S), 0, song);
+		assert(!seven.PageToNextSong(1) && !seven.PageToNextSong(-1));
+	}
+	mixed.assign(40, WheelItemDataType_Section);
+	mixed[13] = S;
+	seven.PageFixture(mixed, 13, song);
+	assert(!seven.PageToNextSong(1) && !seven.PageToNextSong(-1));
+	assert(seven.GetCurrentIndex() == 13);
+
+	seven.PageFixture(songs, 13, song);
+	for(auto state : {STATE_LOCKED, STATE_ROULETTE_SPINNING, STATE_FLYING_OFF_BEFORE_NEXT_SORT})
+	{
+		seven.SetWheelState(state);
+		assert(!seven.PageToNextSong(1) && seven.GetCurrentIndex() == 13);
+	}
+	seven.SetWheelState(STATE_SELECTING);
+	GAMESTATE->m_SortOrder.Set(SORT_MODE_MENU);
+	assert(!seven.PageToNextSong(-1) && seven.GetCurrentIndex() == 13);
 }
 
 static void Chord(TestMusicWheel& wheel, int firstDirection, bool splitFrames)
@@ -192,8 +275,13 @@ int main(int argc, char** argv)
 		"[Common]\nScreenWidth=640\nScreenHeight=480\nAutoSetStyle=false\nImageCache=\"\"\n"
 		"[SongManager]\nNumSongGroupColors=0\nNumCourseGroupColors=0\nNumProfileSongGroupColors=0\n"
 		"[MusicWheel]\nNumWheelItems=1\nItemTransformFunction=function(self) end\nRemindWheelPositions=false\n"
+		"PageViewportTop=0\nPageViewportBottom=480\n"
 		"OnlyShowActiveSection=false\nHideActiveSectionTitle=false\nShowSectionsInBPMSort=false\n"
-		"SortOrders={ 'SortOrder_Preferred', 'SortOrder_Group', 'SortOrder_Title', 'SortOrder_BPM', 'SortOrder_Artist', 'SortOrder_Genre' }\n");
+		"SortOrders={ 'SortOrder_Preferred', 'SortOrder_Group', 'SortOrder_Title', 'SortOrder_BPM', 'SortOrder_Artist', 'SortOrder_Genre' }\n"
+		"[SevenRows]\nNumWheelItems=7\nItemTransformFunction=function(self,o) self:y(20*o) end\n"
+		"PageViewportTop=0\nPageViewportBottom=480\n"
+		"[StockLayout]\nNumWheelItems=13\nItemTransformFunction=function(self,o) self:y(68*o) end\n"
+		"PageViewportTop=92\nPageViewportBottom=670\n");
 	metrics.Close();
 	for(const char* part : {"middle", "top", "bottom", "TickThumb", "StretchThumb"})
 	{
@@ -285,4 +373,6 @@ int main(int argc, char** argv)
 
 	std::cout << "Music wheel sort checks passed: both arrow orders, same/split frames, "
 		"repeated cycles, stale preferences, and fallbacks." << std::endl;
+	CheckPaging(&target);
+	std::cout << "Music wheel paging checks passed." << std::endl;
 }

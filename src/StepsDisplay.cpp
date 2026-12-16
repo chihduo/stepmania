@@ -199,7 +199,7 @@ void StepsDisplay::SetInternal( const SetParams &params )
 
 	RString sDisplayDescription;
 	if( params.pSteps  &&  params.pSteps->IsAnEdit() )
-		sDisplayDescription = params.pSteps->GetDescription();
+		sDisplayDescription = params.pSteps->GetDisplayDescription();
 	else if( sCustomDifficulty.empty() )
 		sDisplayDescription = RString();
 	else

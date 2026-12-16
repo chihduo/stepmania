@@ -16,11 +16,14 @@ public:
 	 * @param nd the note data used for playing the ticks.
 	 * @param ps the player's state (and number) for Split Timing. */
 	void PlayTicks( const NoteData &nd, const PlayerState *ps );
+	/** Play immediate feedback for a live panel press, independent of the chart. */
+	void PlayStepClick();
 	/** @brief Stop playing the sounds. */
 	void StopPlaying();
 private:
 	/** @brief the sound made when a note is to be hit. */
 	RageSound	m_soundAssistClap;
+	RageSound	m_soundStepClick;
 	/** @brief the sound made when crossing a new measure. */
 	RageSound	m_soundAssistMetronomeMeasure;
 	/** @brief the sound made when crossing a new beat. */

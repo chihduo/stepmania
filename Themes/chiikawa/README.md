@@ -24,6 +24,8 @@ The right side of the **Game Start / Options** title menu shows Chiikawa, Hachiw
 
 A curated illustration is chosen each time song selection, single-song evaluation, or the replay browser opens. Consecutive visits to the same screen category avoid its previous illustration. The memory lasts until theme reload or game exit. The title menu always uses the dancing trio described above.
 
+On the song wheel, the illustration fits to the left of the chart list and both player markers. On narrow displays the list shifts slightly right to leave room for the characters.
+
 The selected decoration stays fixed while that screen is open. Moving the song wheel does not reroll it. Returning from a replay to the existing browser keeps the browser's current choice; closing and reopening the browser chooses again. These cutouts are static. The separate gameplay fallback movie animates the dancing trio.
 
 | Screen | Eligible decorations |

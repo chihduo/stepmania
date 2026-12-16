@@ -1,6 +1,6 @@
 # Native Chiikawa theme captures
 
-These are actual StepMania screens showing the [finished Chiikawa theme](../README.md). The title and movie-background gameplay images were refreshed on **2026-11-09**, alongside the repository's evaluation, replay and gameplay video captures. The other selection and 4:3 examples below were captured on 2026-11-08. All use isolated synthetic charts, software OpenGL and null audio on Linux. The inherited engine version string still identifies the existing StepMania 5.1 debug build.
+These are actual StepMania screens showing the [finished Chiikawa theme](../README.md). The title and movie-background gameplay images were refreshed on **2026-11-09**, alongside the repository's evaluation, replay and gameplay video captures. The song selection capture was refreshed on 2026-12-13. The original 4:3 examples date from 2026-11-08. All use isolated synthetic charts, software OpenGL and null audio on Linux. The inherited engine version string still identifies the existing StepMania 5.1 debug build.
 
 ![Title menu with Chiikawa, Hachiware and Usagi dancing on three transparent cartoon pads](title.png)
 
@@ -21,7 +21,7 @@ Native verification covers 16:9/4:3, numeric confirmation/cancellation, boolean
 changes and persistence after restarting. This is the **Edit** action under
 **Options → Profiles**, rather than a play-history screen.
 
-![P1 song selection with a flute duet and the unused P2 difficulty pane hidden](selection.png)
+![Song selection with a saxophone illustration to the left of six chart rows and the P1 marker](selection.png)
 
 ![Dancing-trio movie beneath original notes, judgments, graph and the persistent 0.9x display](gameplay.png)
 

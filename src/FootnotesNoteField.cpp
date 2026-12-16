@@ -171,10 +171,36 @@ void FootnotesNoteField::Apply(const Event& event, bool flash)
 	}
 }
 
-void FootnotesNoteField::Sample(float second, float delta)
+float FootnotesNoteField::DensestFourSeconds(const vector<float>& pressSeconds, float rate)
+{
+	// Match the converter's half-open rolling window on the playback clock.
+	// Strictly larger counts win so ties always jump to the earliest passage.
+	size_t first = 0, best = 0;
+	float start = 0;
+	for(size_t last = 0; last < pressSeconds.size(); ++last) {
+		while(first < last && (double(pressSeconds[last]) - pressSeconds[first]) / rate >= 4.0 - 1e-7)
+			++first;
+		if(last - first + 1 > best) {
+			best = last - first + 1;
+			start = pressSeconds[first];
+		}
+	}
+	return start;
+}
+
+float FootnotesNoteField::PeakStart(float rate) const
+{
+	// Events are sorted by chart time, with one head per panel of a jump.
+	vector<float> presses;
+	for(const auto& event : m_Events)
+		if(!event.release) presses.push_back(event.second);
+	return DensestFourSeconds(presses, rate);
+}
+
+void FootnotesNoteField::Sample(float second, float delta, bool seeking)
 {
 	const int oldCombo = m_ComboCount;
-	const bool rewound = second < m_Second;
+	const bool rewound = seeking || second < m_Second;
 	if(rewound) ResetHits();
 	m_Second = second;
 	m_Player.m_Position = GAMESTATE->m_pPlayerState[m_Player.m_PlayerNumber]->m_Position;

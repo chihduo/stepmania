@@ -44,7 +44,7 @@ public:
 			{
 				RString s;
 				if( steps->GetDifficulty() == Difficulty_Edit )
-					s = steps->GetDescription();
+					s = steps->GetDisplayDescription();
 				else
 					s = CustomDifficultyToLocalizedString( StepsToCustomDifficulty(steps) );
 				s += ssprintf( " %d", steps->GetMeter() );

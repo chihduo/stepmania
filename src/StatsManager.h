@@ -27,6 +27,7 @@ public:
     void CalcAccumPlayedStageStats();
     StageStats& GetAccumPlayedStageStats() { return m_AccumPlayedStageStats; }
 
+    static void RecordCompletedSong( StageStats &ss );
     static void CommitStatsToProfiles( const StageStats *pSS );
 
     void UnjoinPlayer( PlayerNumber pn );

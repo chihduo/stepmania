@@ -285,7 +285,7 @@ int MovieDecoder_FFMpeg::DecodePacket( float fTargetTime )
 		 * to give it a buffer to read from since it tries to read anyway. */
 		m_Packet.data = m_Packet.size ? m_Packet.data : nullptr;
 #if LIBAVCODEC_VERSION_MAJOR < 58
-		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
+		avcodec::av_frame_unref(m_Frame);
 		len = avcodec::avcodec_decode_video2(
 				m_pStreamCodec,
 				m_Frame, &iGotFrame,
@@ -446,6 +446,8 @@ RString MovieDecoder_FFMpeg::Open( RString sFile, avcodec::AVInputFormat* format
 	MovieTexture_FFMpeg::RegisterProtocols();
 
 	Close();
+	if (!m_Frame)
+		return "AVCodec: Could not allocate a video frame";
 
 	m_fctx = avcodec::avformat_alloc_context();
 	if( !m_fctx )
@@ -491,15 +493,8 @@ RString MovieDecoder_FFMpeg::Open( RString sFile, avcodec::AVInputFormat* format
 
 	// A thumbnail needs only a few frames. Frame threading can buffer the
 	// entire contents of a short loop in the older bundled decoder.
-	if(format)
-	{
-		m_pStreamCodec->thread_count=1;
-#if LIBAVCODEC_VERSION_MAJOR < 58
-		// Thumbnails stop before EOF. The bundled MPEG-4 decoder can fail on
-		// close with buffered B-frames if it retains ownership of the output.
-		m_pStreamCodec->refcounted_frames=1;
-#endif
-	}
+	if (format)
+		m_pStreamCodec->thread_count = 1;
 	RString sError = OpenCodec();
 	if( !sError.empty() )
 		return ssprintf( "AVCodec (%s): %s", sFile.c_str(), sError.c_str() );
@@ -525,8 +520,7 @@ RString MovieDecoder_FFMpeg::OpenCodec()
 	m_fLastFrame = 0;
 
 	ASSERT( m_pStream != nullptr );
-	if( m_pStreamCodec->codec )
-		avcodec::avcodec_close( m_pStreamCodec );
+	CloseCodec();
 
 	avcodec::AVCodec *pCodec = avcodec::avcodec_find_decoder( m_pStreamCodec->codec_id );
 	if( pCodec == nullptr )
@@ -537,6 +531,9 @@ RString MovieDecoder_FFMpeg::OpenCodec()
 	m_pStreamCodec->error_concealment = 3;
 
 #if LIBAVCODEC_VERSION_MAJOR < 58
+	// Gameplay can stop midway through a movie loop. Own the output frame so
+	// releasing it and closing the MPEG-4 decoder cannot free the same buffer.
+	m_pStreamCodec->refcounted_frames = 1;
 	if( pCodec->capabilities & CODEC_CAP_DR1 )
 		m_pStreamCodec->flags |= CODEC_FLAG_EMU_EDGE;
 #endif
@@ -551,15 +548,17 @@ RString MovieDecoder_FFMpeg::OpenCodec()
 	return RString();
 }
 
+void MovieDecoder_FFMpeg::CloseCodec()
+{
+	if (m_Frame)
+		avcodec::av_frame_unref(m_Frame);
+	if (m_pStreamCodec && m_pStreamCodec->codec)
+		avcodec::avcodec_close(m_pStreamCodec);
+}
+
 void MovieDecoder_FFMpeg::Close()
 {
-	if( m_pStreamCodec && m_pStreamCodec->codec )
-	{
-#if LIBAVCODEC_VERSION_MAJOR < 58
-		if(m_pStreamCodec->refcounted_frames) avcodec::av_frame_unref(m_Frame);
-#endif
-		avcodec::avcodec_close( m_pStreamCodec );
-	}
+	CloseCodec();
 	m_pStream = nullptr;
 #if LIBAVCODEC_VERSION_MAJOR < 58
 	// The format context owns this codec context in older FFmpeg versions.

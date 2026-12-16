@@ -5782,6 +5782,9 @@ local args = {
 	</Function>
 	<Function name='AssistMetronome' return='bool' arguments='bool b'>
 	</Function>
+	<Function name='AssistStepClick' return='bool' arguments='bool b'>
+		Play a click when a player presses a panel in gameplay, even when no note is due.
+	</Function>
 	<Function name='StaticBackground' return='bool' arguments='bool b'>
 	</Function>
 	<Function name='RandomBGOnly' return='bool' arguments='bool b'>

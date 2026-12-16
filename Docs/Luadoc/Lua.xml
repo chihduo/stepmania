@@ -1885,6 +1885,7 @@
 		<Class name='SongOptions'>
 			<Function name='AssistClap'/>
 			<Function name='AssistMetronome'/>
+			<Function name='AssistStepClick'/>
 			<Function name='AutosyncSetting'/>
 			<Function name='Haste'/>
 			<Function name='MusicRate'/>

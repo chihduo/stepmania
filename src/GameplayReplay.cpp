@@ -67,7 +67,7 @@ RString CurrentHash()
 	const auto pn = GAMESTATE->GetMasterPlayerNumber();
 	Steps* steps = GAMESTATE->m_pCurSteps[pn];
 	NoteData notes; steps->GetNoteData(notes);
-	return ReplayData::Fingerprint(notes, *steps->GetTimingData());
+	return ReplayData::Fingerprint(notes, *steps->GetTimingData(), steps->padVersion.key);
 }
 void SetStatus(const RString& text)
 {

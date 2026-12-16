@@ -579,6 +579,7 @@ int GameState::GetCoinsNeededToJoin() const
 void GameState::BeginGame()
 {
 	m_timeGameStarted.Touch();
+	m_PadChartLimits = PadChartLimits::Current();
 
 	m_vpsNamesThatWereFilled.clear();
 

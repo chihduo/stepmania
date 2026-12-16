@@ -10,6 +10,7 @@
 void GameplayAssist::Init()
 {
 	m_soundAssistClap.Load(			THEME->GetPathS("GameplayAssist","clap"), true );
+	m_soundStepClick.Load( THEME->GetPathS("GameplayAssist","step click"), true );
 	m_soundAssistMetronomeMeasure.Load(	THEME->GetPathS("GameplayAssist","metronome measure"), true );
 	m_soundAssistMetronomeBeat.Load(	THEME->GetPathS("GameplayAssist","metronome beat"), true );
 }
@@ -105,9 +106,16 @@ void GameplayAssist::PlayTicks( const NoteData &nd, const PlayerState *ps )
 	iRowLastCrossed = iSongRow;
 }
 
+void GameplayAssist::PlayStepClick()
+{
+	if( GAMESTATE->m_SongOptions.GetCurrent().m_bAssistStepClick )
+		m_soundStepClick.Play(false);
+}
+
 void GameplayAssist::StopPlaying()
 {
 	m_soundAssistClap.StopPlaying();
+	m_soundStepClick.StopPlaying();
 	m_soundAssistMetronomeMeasure.StopPlaying();
 	m_soundAssistMetronomeBeat.StopPlaying();
 }

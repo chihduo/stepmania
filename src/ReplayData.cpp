@@ -61,7 +61,7 @@ void ReplayData::RestoreChart(const Json::Value& chart, int tracks, NoteData& no
 	}
 }
 
-RString ReplayData::Fingerprint(const NoteData& notes, const TimingData& timing)
+RString ReplayData::Fingerprint(const NoteData& notes, const TimingData& timing, const RString& padVersionKey)
 {
 	Json::FastWriter writer;
 	RString canonical = writer.write(Chart(notes));
@@ -72,6 +72,7 @@ RString ReplayData::Fingerprint(const NoteData& notes, const TimingData& timing)
 		for(const auto* segment: timing.GetTimingSegments(TimingSegmentType(type)))
 			canonical += segment->ToString(9) + ";";
 	}
+	if(!padVersionKey.empty()) canonical += "pad=" + padVersionKey;
 	return BinaryToHex(CryptManager::GetSHA256ForString(canonical));
 }
 

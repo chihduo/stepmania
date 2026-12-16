@@ -77,6 +77,7 @@ public:
 private:
 	void Init();
 	RString OpenCodec();
+	void CloseCodec();
 	int ReadPacket();
 	int DecodePacket( float fTargetTime );
 

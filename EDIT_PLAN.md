@@ -313,6 +313,10 @@ Completed: selectively promote gameplay checkpoint `d13ed4dbe1`. Lower normal-sc
 
 Completed the preview adjustment from `367b0bfe32`. Raise both top receptor presets 22 player units and place their timing labels just below the score bar. Seven native gameplay checks cover pulse clearance and projector resolution.
 
+## Current tap beside the judgment
+
+Completed: pair the current offset with the judgment while retaining the independent lane labels and counting each measured tap once.
+
 
 ## Artwork for newly installed song packs
 
@@ -363,3 +367,11 @@ Completed the plain-label change from `bcb2773e3c` and promoted `45a213d6d4` so 
 
 Moved the shared speed readout above the profile name. Native gameplay checks
 measured a 13-unit gap in Chiikawa at 640×480 and Classic at 1280×720 for both Shift shortcuts.
+
+## Pad conversion and dancer preview
+
+Use Chiikawa colors for the pad settings, conversion status and dancer preview. Keep the Classic palette and the selected noteskin intact.
+
+## Song wheel illustration placement
+
+Keep the Chiikawa illustration visible to the left of a full chart list with room for both player markers.

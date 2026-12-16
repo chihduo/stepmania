@@ -35,6 +35,7 @@ class SongOptions
 public:
 	bool m_bAssistClap;
 	bool m_bAssistMetronome;
+	bool m_bAssistStepClick;
 	float m_fMusicRate,	m_SpeedfMusicRate;
 	float m_fHaste, m_SpeedfHaste;
 	AutosyncType m_AutosyncType;
@@ -50,7 +51,7 @@ public:
 	 * This is taken from Init(), but uses the intended
 	 * initialization lists. */
 	SongOptions(): m_bAssistClap(false),
-		m_bAssistMetronome(false), m_fMusicRate(1.0f),
+		m_bAssistMetronome(false), m_bAssistStepClick(false), m_fMusicRate(1.0f),
 		m_SpeedfMusicRate(1.0f), m_fHaste(0.0f),
 		m_SpeedfHaste(1.0f), m_AutosyncType(AutosyncType_Off),
 		m_SoundEffectType(SoundEffectType_Off),

@@ -648,12 +648,16 @@ class DebugLineAssist : public IDebugLine
 		SongOptions so;
 		so.m_bAssistClap = GAMESTATE->m_SongOptions.GetSong().m_bAssistClap;
 		so.m_bAssistMetronome = GAMESTATE->m_SongOptions.GetSong().m_bAssistMetronome;
-		if( so.m_bAssistClap || so.m_bAssistMetronome )
+		so.m_bAssistStepClick = GAMESTATE->m_SongOptions.GetSong().m_bAssistStepClick;
+		if( IsEnabled() )
 			return so.GetLocalizedString();
 		else
 			return OFF.GetValue();
 	}
-	virtual bool IsEnabled() { return GAMESTATE->m_SongOptions.GetSong().m_bAssistClap || GAMESTATE->m_SongOptions.GetSong().m_bAssistMetronome; }
+	virtual bool IsEnabled() {
+		const SongOptions &so = GAMESTATE->m_SongOptions.GetSong();
+		return so.m_bAssistClap || so.m_bAssistMetronome || so.m_bAssistStepClick;
+	}
 	virtual void DoAndLog( RString &sMessageOut )
 	{
 		ASSERT( GAMESTATE->GetMasterPlayerNumber() != PLAYER_INVALID );

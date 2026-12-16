@@ -29,6 +29,49 @@ await require("esbuild").build({
       build.onResolve({filter: /^three$/}, () => ({path: "three", namespace: "native"}))
       build.onResolve({filter: /^three-core$/}, () => ({path: core}))
       build.onResolve({filter: /^native-renderer$/}, () => ({path: path.join(here, "renderer.js")}))
+      build.onResolve({filter: /^native-landings$/}, () => ({path: path.join(here, "landings.js")}))
+      build.onLoad({filter: /[/\\]parity[/\\]ParityInternals\.ts$/}, args => {
+        let source = fs.readFileSync(args.path, "utf8").replace(/\r\n/g, "\n")
+        // StepMania builds a fresh graph per check. Skip incremental editor
+        // caches, including a complete path prefix for every past node.
+        const placeholder = "node.children.set(newNode.key, {})"
+        const prefixCache = 'const cache = priority === "style" ? this.cachedLowestCost : undefined'
+        const edgeCache = /let cache = this\.cachedEdges\.get\(node\.key\)\n[^]*?node\.children\.set\(childKey, costs\)/
+        for (const target of [placeholder, prefixCache, edgeCache]) {
+          if (source.split(target).length !== 2)
+            throw new Error("Review the single-use graph hooks against the updated Footnotes planner.")
+        }
+        source = source.replace(placeholder, "node.children.set(newNode.key, undefined)")
+          .replace(prefixCache, "const cache = undefined")
+          .replace(edgeCache, "node.children.set(childKey, this.shareCost?.(costs) ?? costs)")
+
+        // Report completed rows in the two graph passes before the landing search.
+        for (const [stat, callback] of [["lastUpdatedNodeEnd", "onStateProgress"], ["edgeUpdateTime", "onCostProgress"]]) {
+          const end = `      rowIndex++\n    }\n\n    this.debugStats.${stat}`
+          if (source.split(end).length !== 2)
+            throw new Error("Review the parity progress hooks against the updated Footnotes planner.")
+          source = source.replace(end, `      this.${callback}?.((rowIndex + 2) / this.notedataRows.length)\n${end}`)
+        }
+        return {contents: source, loader: "ts", resolveDir: path.dirname(args.path)}
+      })
+      build.onLoad({filter: /[/\\]parity[/\\]FastStepPlanner\.ts$/}, args => {
+        const source = fs.readFileSync(args.path, "utf8").replace(/\r\n/g, "\n")
+        const hook = "function extendLandings("
+        const rowEnd = "    layer = next\n"
+        if (source.split(hook).length !== 2 || source.split(rowEnd).length !== 2)
+          throw new Error("Review the native landing search against the updated Footnotes planner.")
+        const selectLandings = [
+          'import { extendNativeLandings } from "native-landings"',
+          'const extendLandings = typeof globalThis.footnotesRelaxLandings === "function"',
+          '  ? extendNativeLandings : extendScriptLandings',
+          ''
+        ].join("\n")
+        return {
+          contents: selectLandings + source.replace(hook, "function extendScriptLandings(")
+            .replace(rowEnd, rowEnd + "    timing.onProgress?.((i + 1) / rows.length)\n"),
+          loader: "ts", resolveDir: path.dirname(args.path)
+        }
+      })
       build.onLoad({filter: /^three$/, namespace: "native"}, () => ({
         contents: 'export * from "three-core"; export { MeshRenderer as WebGLRenderer } from "native-renderer";',
         resolveDir: here

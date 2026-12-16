@@ -15,6 +15,10 @@
 #include "TimingData.h"
 #include "GameInput.h"
 #include "OptionsList.h"
+#include "PadChartLimits.h"
+#include <memory>
+
+class PadChartConversion;
 
 enum SelectionState
 {
@@ -46,6 +50,7 @@ public:
 	virtual void StartPlayingMusic() { }
 
 	bool GetGoToOptions() const { return m_bGoToOptions; }
+	RString GetPadStatus() const;
 	MusicWheel *GetMusicWheel() { return &m_MusicWheel; }
 
 	void OpenOptionsList( PlayerNumber pn );
@@ -66,6 +71,15 @@ protected:
 	void SwitchToPreferredDifficulty();
 	void AfterMusicChange();
 	void OpenFootnotes();
+	void TogglePadVersion(PlayerNumber pn);
+	void ConfirmPadDeletion();
+	void OpenPadSettings();
+	void RefreshPadSettings();
+	void HandlePadSettings(const InputEventPlus& input);
+	void StartPadConversion(PlayerNumber pn, Steps* selection, PadChartLimits limits, bool preview);
+	void CancelPadConversion();
+	void PollPadConversion();
+	void SelectPadSteps(PlayerNumber pn, Steps* steps);
 
 	void CheckBackgroundRequests( bool bForce );	
 	bool DetectCodes( const InputEventPlus &input );
@@ -148,6 +162,18 @@ protected:
 	bool			m_bGoToOptions;
 	RString			m_sSampleMusicToPlay;
 	bool m_bResumeSampleAfterFootnotes = false;
+	enum PadOption { Sustained, Burst, Preview, GenerateOnly, CancelPad, NumPadOptions };
+	AutoActor m_PadSettings;
+	PadOption m_PadOption = Preview;
+	PadChartLimits m_DraftLimits;
+	bool m_bPreviewAfterConversion = false;
+	std::unique_ptr<PadChartConversion> m_PadJob;
+	int m_iPadProgress = 0;
+	Steps* m_PadSelection = nullptr;
+	Steps* m_PadAwaitingDeletion = nullptr;
+	RString m_PadError;
+	PlayerNumber m_PadPlayer = PLAYER_INVALID;
+	bool m_PadSelectChord[NUM_PLAYERS] = {};
 	TimingData		*m_pSampleMusicTimingData;
 	float			m_fSampleStartSeconds, m_fSampleLengthSeconds;
 	bool			m_bAllowOptionsMenu, m_bAllowOptionsMenuRepeat;
