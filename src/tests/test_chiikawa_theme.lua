@@ -33,6 +33,20 @@ GAMESTATE = {
 	IsDemonstration=function() return demo end,
 	IsCourseMode=function() return course end,
 }
+-- Six chart rows occupy the entire space between the banner and statistics.
+-- Reserve both player markers at the outer edge of their bounce, on any row.
+for _,width in ipairs({900, 960, 1024, 1152, 1280, 1680}) do
+	SCREEN_WIDTH,SCREEN_HEIGHT,SCREEN_CENTER_X,SCREEN_CENTER_Y=width,720,width/2,360
+	local box=assert(C.Layout("select"))
+	local list=C.DifficultyListX()
+	assert(box.x-box.width/2>=8)
+	assert(box.x+box.width/2<=list-198-8)
+	assert(list+198<=SCREEN_CENTER_X+16-10)
+	assert(box.y-box.height/2>304 and box.y+box.height/2<541)
+	if width>=1152 then assert(list==SCREEN_CENTER_X-228) end
+	if width>=960 then assert(box.width>=74) end
+end
+
 for _,width in ipairs({960,1280}) do
 	SCREEN_WIDTH,SCREEN_HEIGHT,SCREEN_CENTER_X,SCREEN_CENTER_Y=width,720,width/2,360
 	for _,player in ipairs({PLAYER_1,PLAYER_2}) do

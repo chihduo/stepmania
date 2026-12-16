@@ -333,11 +333,11 @@
     "capture_sha256": "c0ddc300cd28c718855eb8232f9c6dced020f10f4e5c7eb3b11c7e2b762413eb"
   },
   "gameplay_timing": {
-    "theme_source_commit": "367b0bfe32",
+    "theme_source_commit": "a10df87d70",
     "position_script": "Themes/default/Scripts/03 Gameplay.lua",
     "position_script_sha256": "29298102094a110f757b7559fe038c106e7c0ece0d6adce58db3467578efe049",
     "label_script": "Themes/default/Graphics/Player judgment/default.lua",
-    "label_script_sha256": "e14bdafe4629857088ff16962aa54bf6c40b39e55241cf24d16e676deb7a4bfe",
+    "label_script_sha256": "29492e4281ef77d2d8af40acb9d2156324b4df46d975210212c97e43650cbf8a",
     "label_zoom": 1.2,
     "label_peak_zoom": 1.32,
     "label_peak_gap_theme_pixels": 8,
@@ -351,8 +351,8 @@
       "Lower": 145
     },
     "native_capture": "Docs/theme-preview/chiikawa/native/gameplay-timing.png",
-    "capture_sha256": "efafbc942487f0574b785fb05dcf7a06f93918af3ae60ba209e36402f6aef729",
-    "verification": "Seven native Linux cases cover Normal/Lower, P1/P2, centered 4:3, reverse with Mini, Classic and 640×480. At peak zoom the standard-scroll labels clear the score by 7.7 pixels at 720p and 5.1 pixels at 480p. Adjacent labels retain eight player units of clearance."
+    "capture_sha256": "026d038cf8073254edccde4fa104e7a4da1dcb849c4709fb597766a01da41445",
+    "verification": "Native Linux gameplay and controlled judgments verify the same integer and direction color beside the judgment and in the lane, with one sample per measured judgment. Cases cover Chiikawa, Classic, 640×480, P2 reverse with Mini, 4:3 versus, and timing off. The lane positions and pulse sizes from 367b0bfe32 are unchanged."
   },
   "profile_editor": {
     "theme_source_commit": "1a2637a9ca",
@@ -364,12 +364,56 @@
       },
       {
         "file": "Themes/chiikawa/metrics.ini",
-        "sha256": "4969d29934b60d4c1c446384ca7d0d0b3f6673b717b2816f021f481d571f368b",
-        "bytes": 1652
+        "sha256": "e0925ff2c71fd476e6e8ec79d5008b6fff5464e9142ba6e8567304e3eca453bf",
+        "bytes": 3012
       }
     ],
     "native_capture": "Docs/theme-preview/chiikawa/native/profile-edit.png",
     "capture_sha256": "c05778dcfc9b72d7c514130b3cd31fa6bf20998f77a6a68061e1e4e9990d1fe3",
     "verification": "Native Linux: 16:9/4:3, numeric confirmation/cancellation, boolean changes, save/reload, unchanged profile identity and song count. No Windows build."
+  },
+  "pad_conversion": {
+    "runtime_files": [
+      {
+        "file": "Themes/chiikawa/metrics.ini",
+        "sha256": "e0925ff2c71fd476e6e8ec79d5008b6fff5464e9142ba6e8567304e3eca453bf",
+        "bytes": 3012
+      }
+    ],
+    "native_captures": [
+      {
+        "file": "Docs/media/pad-settings.png",
+        "sha256": "3fd5f5fdc0be4478256a62d1221bcbd27c8a72a30769becfea7e077ba14db576",
+        "bytes": 161291
+      },
+      {
+        "file": "Docs/media/pad-preview.png",
+        "sha256": "baec420812df33508e1dd305c7dce84083c612e08a1951b52ff1fc6b85453d65",
+        "bytes": 70817
+      }
+    ],
+    "verification": "Native Linux at 4:3 and 16:9 with stacked and side-by-side previews, plus a Classic theme comparison."
+  },
+  "song_selection": {
+    "runtime_files": [
+      {
+        "file": "Themes/chiikawa/Scripts/06 Chiikawa.lua",
+        "sha256": "80b56a7b1959a006966c9abe49f7593da8ad867764cfd2d2454ff0bbacdb1592",
+        "bytes": 5657
+      },
+      {
+        "file": "Themes/chiikawa/metrics.ini",
+        "sha256": "e0925ff2c71fd476e6e8ec79d5008b6fff5464e9142ba6e8567304e3eca453bf",
+        "bytes": 3012
+      }
+    ],
+    "native_captures": [
+      {
+        "file": "Docs/theme-preview/chiikawa/native/selection.png",
+        "sha256": "4c94967184ee6ea084c6fd3922e0014feada32b0bc9f2afb21251a01e04b2302",
+        "bytes": 240939
+      }
+    ],
+    "verification": "Checked six chart rows and moving player markers at 1280×720 and 960×720. Lua layout checks span six widths from 900 to 1680 theme units."
   }
 }

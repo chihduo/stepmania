@@ -42,13 +42,29 @@ local function singlePlayer()
 	return humans[1]
 end
 
+-- Each player marker can reach 166 units from the chart list center,
+-- plus half its width (27) and the horizontal bounce (5).
+local markerReach, margin = 166 + 27 + 5, 8
+function C.DifficultyListX()
+	-- Keep the usual widescreen alignment. On narrower displays use the
+	-- spare space on the right, stopping before P2 reaches the song wheel.
+	local normal = SCREEN_CENTER_X - 228
+	local wheelLeft = SCREEN_CENTER_X + 16
+	return math.min(math.max(normal, 320), wheelLeft - markerReach - 10)
+end
+
 -- Coordinates use the theme's virtual 720-pixel height at either aspect ratio.
 -- Gameplay uses only song media or the fallback movie/poster, with no cutout.
 -- Crowded evaluation fields also omit character decoration.
 function C.Layout(role)
 	local w, h, cx, cy = SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_CENTER_X, SCREEN_CENTER_Y
 	if role == "title" then return {x=w*.73, y=h*.59, width=w*.43, height=h*.51} end
-	if role == "select" then return {x=cx-228, y=cy+85, width=360, height=168} end
+	if role == "select" then
+		local space = C.DifficultyListX() - markerReach
+		local width = math.min(252, space - 2*margin)
+		if width <= 0 then return nil end
+		return {x=space/2, y=cy+62, width=width, height=168}
+	end
 	if role == "replay" then return {x=w*.77, y=h*.53, width=w*.32, height=h*.38} end
 	local player = singlePlayer()
 	if not player then return nil end
@@ -74,7 +90,8 @@ function C.Decoration(role)
 			self:visible(box ~= nil)
 			if not box then return end
 			local name = choose(role, C.Pools[role])
-			self:Load(C.ArtPath .. name .. ".png")
+			-- Keep fine lines legible when the wheel leaves only a small margin.
+			self:Load(C.ArtPath .. name .. ".png", role == "select" and "mipmaps" or "")
 			self:scaletofit(-box.width/2,-box.height/2,box.width/2,box.height/2):xy(box.x,box.y)
 			Trace("[Chiikawa] " .. role .. " artwork: " .. name)
 		end,

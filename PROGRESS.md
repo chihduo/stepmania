@@ -805,6 +805,10 @@ Promotion checks pass: exact selected-file comparison, 22 release hashes, 45 loc
 
 Promoted `367b0bfe32`. The receptors move up 33 pixels at 720p. Both note-position presets share the same timing row, with 7.7 pixels of clearance below the score at peak pulse and 5.1 pixels at 640×480. All seven native cases pass, including simultaneous three-digit offsets, P2 and reverse with Mini. The portable theme update is `out/lua-updates/StepMania-gameplay-offsets-below-score.zip`.
 
+## Current tap beside the judgment
+
+Shared theme update `a10df87d70` adds the current tap beside the judgment with the same milliseconds and color as its lane. Verified in native Linux gameplay, including 640×480, versus, reverse with Mini, and Pro Timing off. Only the shared player judgment Lua file is needed for an existing installation with lane timing.
+
 
 ## Artwork for newly installed song packs
 
@@ -937,3 +941,11 @@ Native gameplay with fresh profiles recorded 0 plays after Back or an early
 failure, and 1 for both a clear and a failed grade at the chart's end. Neither
 interrupted run created an upload record. Engine tests also cover personal
 scores, course cancellation, versus play, duplicate messages, and replay isolation.
+
+## Pad conversion and dancer preview
+
+Verified the Chiikawa conversion panel and both preview layouts at 4:3 and 16:9 on Linux. Checked Classic and refreshed the two screenshots in the README.
+
+## Song wheel illustration placement
+
+Verified six rows and cursor movement in the song wheel at 16:9 and 4:3. The Chiikawa layout tests cover six display widths.

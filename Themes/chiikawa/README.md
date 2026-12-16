@@ -24,6 +24,8 @@ The right side of the **Game Start / Options** title menu shows Chiikawa, Hachiw
 
 A curated illustration is chosen each time song selection, single-song evaluation, or the replay browser opens. Consecutive visits to the same screen category avoid its previous illustration. The memory lasts until theme reload or game exit. The title menu always uses the dancing trio described above.
 
+On the song wheel, the illustration fits to the left of the chart list and both player markers. On narrow displays the list shifts slightly right to leave room for the characters.
+
 The selected decoration stays fixed while that screen is open. Moving the song wheel does not reroll it. Returning from a replay to the existing browser keeps the browser's current choice; closing and reopening the browser chooses again. These cutouts are static. The separate gameplay fallback movie animates the dancing trio.
 
 | Screen | Eligible decorations |
@@ -39,6 +41,10 @@ Gameplay and replay playback add no separate character cutouts, keeping song ima
 To fix an older installation that shows characters over song backgrounds, close the game and replace [BGAnimations/ScreenGameplay underlay.lua](BGAnimations/ScreenGameplay%20underlay.lua) and [Scripts/06 Chiikawa.lua](Scripts/06%20Chiikawa.lua), then restart. This change needs no executable rebuild.
 
 ## Gameplay timing feedback
+
+With **Pro Timing** on, the latest tap time also appears beside its judgment, for example **GREAT 62 ms**. Blue means early, orange means late, and white means on time. The number fades with the word. Misses have no timing number. This second display uses the same measurement as the lane label and does not count the tap twice.
+
+If you already see lane offsets, close StepMania, replace only [Themes/default/Graphics/Player judgment/default.lua](../default/Graphics/Player%20judgment/default.lua), then restart. Both Chiikawa and Classic use this file.
 
 With Pro Timing enabled, each tap's millisecond offset appears between the score bar and its receptor. At 720p the timing labels sit about eight pixels below the score bar at their largest pulse. **Note Positions → Lower** places the arrows farther down and keeps the numbers on the same row as **Normal**. With reverse scrolling, offsets appear below the bottom receptors. The numbers use 1.2× zoom. Longer labels narrow to fit their lanes, including with Mini, and whole-song timing accuracy appears on the evaluation screen.
 
