@@ -14,6 +14,7 @@ The default **Chiikawa** interface has cream and pastel menus, character illustr
 
 - **Convert charts for pad play.** Choose a four-arrow keyboard or pad chart, set limits on how often you step, and save versions for different practice speeds. The 3D dancer can demonstrate each version.
 - **Adjust the tempo while playing.** Slow down a difficult passage or speed up a familiar chart while notes, music, and standard song videos stay synchronized.
+- **Check your [tap timing](#tap-timing).** See how many milliseconds early or late you stepped, both above the arrow and beside the judgment.
 - **Record and review a performance.** Watch single-player recordings with their original judgments, score, combo, life history, and speed changes.
 - **Publish your play statistics.** Upload records and banner thumbnails from the title menu to a GitHub Pages dashboard.
 - **Track your life meter.** Follow the live graph during a song and inspect the complete history on the results screen.
@@ -30,7 +31,9 @@ If you already have `StepMania-6.0-windows-x64-portable.zip`, extract it and sta
 5. Add song packs under **`StepMania/Songs/`**, using the structure `Songs/<pack>/<song>/`. Restart the game after adding songs.
 6. Open **Options** to configure your keyboard or dance pad, then choose **Game Start**, a song, and a difficulty.
 
-Each build corresponds to the commit shown on its workflow run. Download artifacts are retained for 30 days. If none are available, use the [source-build instructions](#build-from-source); repository maintainers can also start a build with **Run workflow**.
+If a song has only Pump charts and is missing in Dance mode, turn on **Options → Advanced Options → Autogen Steps**. StepMania can then generate a Dance chart from the existing steps.
+
+Each GitHub build corresponds to the commit shown on its workflow run. Download artifacts are retained for 30 days. If none are available, use the [source-build instructions](#build-from-source); repository maintainers can also start a build with **Run workflow**.
 
 ## Playback controls
 
@@ -54,6 +57,13 @@ On **song selection**, press **Left + Right** to cycle the available sort orders
 
 Press **Page Down** to select the first song below the visible rows, or **Page Up** for the first song above them. For example, if songs 10–16 are visible, Page Down selects 17 and Page Up selects 9. Each keypress moves once, skipping group headings, Random, and Roulette. The wheel wraps at either end; if every song in the open list is already visible, the selection stays put.
 
+### Open the modifier menus
+
+After choosing a chart, press **Start** (**Enter** on the keyboard) again at the options prompt.
+
+- **Select Modifiers** controls each player's display. Turn on **Protiming** here for [tap timing](#tap-timing). StepMania remembers this setting separately for P1 and P2.
+- **Song Modifiers** comes next and controls the song's **Rate**, [Assist sounds](#hear-your-steps) and [Save Replays](#record-and-replay). If this screen is hidden, go to **Options → Display Options → UI Options → Show Song Options** on the title menu and choose **Show**.
+
 ## Online play statistics
 
 Choose **Upload Statistics** on the title menu to send new play records and banner
@@ -75,6 +85,9 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | Control | Action |
 | --- | --- |
 | Start or Space | Pause, resume, or replay after the dancer returns to center |
+| Left / Right | Go back or forward 10 seconds of playback, including while paused |
+| J or Up | Jump to one second before the busiest four seconds of the chart |
+| Shift+P or Down | Open the pad conversion settings for this Dance Single chart |
 | L, the pad’s Select button, or the layout button in the upper right | Switch between side by side and dancer above arrows |
 | Drag on the dancer with the left mouse button | Rotate around the pad |
 | Mouse wheel over the dancer | Zoom the dancer in or out |
@@ -89,17 +102,35 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 
 ## Convert a chart for pad play
 
-On the song wheel, highlight a four-arrow **Dance Single** chart and press **P** to make a **Pad version**. The source can be a keyboard or pad chart. On a pad, hold **Select** and press **Up**. If P is already mapped to a game control, the keyboard shortcut is **Ctrl+Shift+P**. The wheel shows an estimated completion percentage as StepMania checks the source chart, tries repairs, and verifies the result. You can keep browsing during conversion. Press the shortcut again to cancel, or browse to another chart.
+Highlight a four-arrow **Dance Single** chart on the song wheel. You can start from a keyboard chart, a pad chart or an existing conversion.
 
-Once the pad version is selected, press **Enter** to play or **D** to watch the dancer. Press **P** again to return to the source chart. The wheel shows the verified music rate, the peak press counts over one and four seconds, and how many rhythmic rows survived or changed. A two-panel jump counts as one row and two presses. The generated edit has its own scores and replays.
+1. Press **Shift+P** or hold **Select** and press **Down** on the pad. The panel shows the source, current music rate, press limits and proposed chart name.
+2. Use **Up / Down** to choose **S** (sustained) or **B** (burst), then **Left / Right** to adjust the number from 1 to 10. The limits and name update as you go.
+3. Press **Enter / Start** on either number or **Generate & preview**. After verification, the dancer and scrolling arrows play automatically. Choose **Generate only** to stay on the wheel, or **Esc / Back** to discard your adjustments.
+4. In the preview, press **J** or **Up** to check the busiest passage. **Space / Start** pauses and **Left / Right** skips 10 seconds at the current playback rate. Press **Shift+P** or **Down** to try different limits, or **Esc / Back** to return with the generated Edit selected. Press **Enter / Start** on the wheel to play it.
+
+The preview shows the meter, peak press counts for one and four seconds, the fraction of source rows kept and the fast-beat result. The peak shortcut chooses the earliest tied four-second passage and gives you a one-second lead-in where possible. Watching a preview uses no stage and records no play, score or replay.
+
+| Adjust the limits on the wheel | Preview the busiest passage |
+| --- | --- |
+| ![Pad settings showing S3 B5 for God Knows KB Edit 13 at normal speed](Docs/media/pad-settings.png) | ![The dancer and arrows paused just before the four-second peak, with 232 of 838 rows kept and zero fast beats](Docs/media/pad-preview.png) |
+
+For **quick conversion**, press **P** or **Select+Up** on the source chart to generate without opening the panel or preview. If P is mapped to a game control, use **Ctrl+Shift+P**. During conversion the wheel shows an estimated percentage. Use the quick shortcut again or browse to another chart to cancel. On a generated Edit, **P** returns to its source and **D** opens the dancer.
 
 The converter keeps the song and beat timings, tries alternative panels, simplifies chords, and thins dense passages when needed. It can turn a lift into a tap or a roll into a hold of the same duration. Before offering a version, StepMania checks that its **Minimal effort** dancer can hit every remaining note, sustain every hold, avoid mines and finish with **zero fast beats** at the selected music rate. If the search cannot meet those conditions, the wheel reports that outcome.
 
 ### Adjust density and music rate
 
-Under **Options → Advanced Options**, **Pad sustained presses/sec** defaults to **4** and **Pad burst presses/sec** defaults to **6**. With these settings, every rolling four-second interval contains at most 16 panel presses, and every one-second interval contains at most 6. Consecutive step rows are at least 167 ms apart (rounded), and the same foot or panel gets at least 250 ms before its next strike. A hold counts once when it starts. Both settings accept whole numbers from 1 to 10. Lower either setting for a gentler chart.
+**Options → Advanced Options** sets the starting values for each game. **Pad sustained presses/sec** defaults to **4** and **Pad burst presses/sec** defaults to **6**. When you generate from the wheel, your chosen limits apply to subsequent quick conversions in the same game. Your saved defaults stay unchanged.
 
-**Song Modifiers → Rate** sets the playback speed before a song. If this screen is hidden, set **Options → Display Options → UI Options → Show Song Options** to **Show** from the title menu. After selecting your chart, press **Start** (**Enter** on the keyboard) again at the options prompt, then finish **Select Modifiers** to reach **Song Modifiers**.
+| Setting | Limit | When to lower it |
+| --- | --- | --- |
+| **S** | At most `4 × S` presses in any four seconds. The same foot or panel gets at least `1 / S` seconds between strikes. | Long streams or repeated hits on one panel feel tiring. |
+| **B** | At most `B` presses in any one second. Consecutive step rows are at least `1 / B` seconds apart. | Short bursts or consecutive steps feel too fast. |
+
+Both limits apply at once. The four-second press cap is `4 × min(S, B)`. At **S4 B6**, that means at most 16 presses in four seconds and 6 in one second. A jump counts as one row and two presses. A hold counts once when it starts. The converter can keep fewer presses to satisfy the timing and movement checks. Try **S3 B5** for a gentler version, then preview the peak to judge how it feels.
+
+To set the playback speed before a song, [open the modifier menus](#open-the-modifier-menus) and choose **Song Modifiers → Rate**.
 
 At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arrive 200 ms apart. The converter may keep fewer steps at the faster rate to meet the same limits.
 
@@ -115,7 +146,9 @@ The pad conversion reads `Hard - S3 B5 1.25x`. Rates above or below normal alway
 
 StepMania saves each version in `Save/PadCharts/`. With the matching source chart installed, your versions reappear as **Edit** charts on the song wheel after a restart.
 
-To keep another version with different limits, change them in **Advanced Options** and press **P** on the source chart again. If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
+Press **Shift+P** on a generated Edit to start with that version’s limits. Changing the limits generates another version from the original chart, so previously removed notes can return. Choosing the same source, limits and rate reuses the same version and its score and replay identity. Each distinct version has its own scores and replays.
+
+If you change **Rate** before playing a saved version, StepMania finds or creates a version for that rate using the chart’s saved limits. During gameplay, **Shift + arrow** plays the same chart at the new tempo.
 
 To remove a version, highlight its **Edit** on the song wheel, press **Ctrl+Delete**, and confirm the chart name. The wheel returns to the source chart and keeps the other versions. **Delete** by itself also works when it is free of game bindings. Scores and replay recordings keep their chart identity.
 
@@ -158,6 +191,22 @@ Recordings are stored in **`Save/Replays/`** and require the matching installed 
 
 ## Review your performance
 
+### Tap timing
+
+Turn on [**Select Modifiers → Protiming**](#open-the-modifier-menus) to see each tap's offset above its lane and beside the judgment. **Blue** means early, **orange** means late, and **white** means on time. In the example below, the orange **9 ms** means the tap landed 9 milliseconds late. Misses have no timing number.
+
+![The four lane offsets and the latest tap, 9 ms late, beside FLAWLESS!!](Docs/theme-preview/chiikawa/native/gameplay-timing.png)
+
+On the results screen, **ACCURACY** measures timing separately from your score. StepMania subtracts the average absolute timing error in milliseconds from 100, with a minimum of 0%. Early and late taps don't cancel out: one tap 10 ms early and one 10 ms late give **90.0%** accuracy. Misses are excluded.
+
+### Play counts and scores
+
+A play counts when you reach the end of the chart, even if you receive a failing grade there. Backing out or failing before the end adds no play or upload record. If recording was on, you can still [watch an aborted play](#record-and-replay).
+
+The song wheel shows the score percentage for the top-ranked play on the selected chart. By default, StepMania ranks plays by **points**, so a higher percentage with fewer points can leave the wheel unchanged. The wheel uses your profile's scores if you have a persistent profile, otherwise the machine's scores.
+
+### Life history
+
 The **life-history graph** appears at the bottom-left during single-player gameplay and on the results screen. It updates as life changes and keeps the entire elapsed play in view, showing where life dropped or recovered. Its time axis follows elapsed play time even when you adjust speed.
 
 ![Evaluation screen with judgments, score, combo, and the completed life-history graph.](Docs/media/evaluation.png)
@@ -189,7 +238,7 @@ On Windows, install Visual Studio 2022 with C++ tools, CMake, Git, and PowerShel
 pwsh -File ci/Invoke-WindowsPortablePipeline.ps1
 ```
 
-The pipeline builds an x64 Release executable, checks the portable layout and startup, and writes the ZIP and checksum to `out/`. See the [Windows build guide](Docs/WindowsPortablePipeline.md) for details. For Linux and macOS source builds, see the [CMake guide](Build/README.md) and [build/install notes](Build/INSTALL.md).
+The pipeline builds an x64 Release executable and checks the portable layout, Windows version metadata, video thumbnail decoding, Lua export and default theme. It writes the ZIP and checksum to `out/`. See the [Windows build guide](Docs/WindowsPortablePipeline.md) for details. For Linux and macOS source builds, see the [CMake guide](Build/README.md) and [build/install notes](Build/INSTALL.md).
 
 ## Documentation and credits
 
