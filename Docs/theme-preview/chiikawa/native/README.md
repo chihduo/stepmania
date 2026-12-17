@@ -1,6 +1,6 @@
 # Native Chiikawa theme captures
 
-These are actual StepMania screens showing the [finished Chiikawa theme](../README.md). The title and movie-background gameplay images were refreshed on **2026-11-09**, alongside the repository's evaluation, replay and gameplay video captures. The song selection capture was refreshed on 2026-12-13. The original 4:3 examples date from 2026-11-08. All use isolated synthetic charts, software OpenGL and null audio on Linux. The inherited engine version string still identifies the existing StepMania 5.1 debug build.
+These are actual StepMania screens showing the [finished Chiikawa theme](../README.md). The 16:9 title, Upload Statistics, evaluation and replay captures are from StepMania 6.0 (`9dfd6a7c1c`), recorded on **2026-12-16**. The song selection capture is from 2026-12-13, the movie-background gameplay example from 2026-11-09 and the 4:3 examples from 2026-11-08. All use isolated installations, software OpenGL and null audio on Linux.
 
 ![Title menu with Chiikawa, Hachiware and Usagi dancing on three transparent cartoon pads](title.png)
 
@@ -8,9 +8,8 @@ The title illustration loops on the right of the original menu. [View the transp
 
 ![Upload Statistics with Upload / Retry selected in large pink text](dashboard-upload.png)
 
-This capture shows the updated Chiikawa theme running on Windows build 23.1
-under Wine. The focused action uses the title menu’s larger pink text. The
-setup message reflects the capture’s offline configuration.
+The focused action uses the title menu’s larger pink text. The setup message
+appears because uploads were disabled for this capture.
 
 ![Profile editor with the profile name and dark labels on cream](profile-edit.png)
 
@@ -34,7 +33,7 @@ receptor. The other lanes keep their own recent offsets. Normal and Lower note
 positions share this label row below the score bar. The screenshot uses the
 Timing Layers chart, autoplay and Pro Timing on the Linux StepMania 6.0 build.
 
-![Chiikawa evaluation with the completed life graph and paired character decoration](../../../media/evaluation.png)
+![Chiikawa evaluation with the completed life graph and the trio playing drums](../../../media/evaluation.png)
 
 ![Chiikawa replay applying the recorded speed and judgments over the dance movie](../../../media/replay.png)
 

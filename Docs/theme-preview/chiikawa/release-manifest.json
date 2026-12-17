@@ -330,7 +330,9 @@
       "error": "#b13e60"
     },
     "native_capture": "Docs/theme-preview/chiikawa/native/dashboard-upload.png",
-    "capture_sha256": "c0ddc300cd28c718855eb8232f9c6dced020f10f4e5c7eb3b11c7e2b762413eb"
+    "capture_date": "2026-12-16",
+    "capture_commit": "9dfd6a7c1c",
+    "capture_sha256": "6f03d53820d00b7a758e243cc117828da504d5732dd9dcc9b54185234d0019ab"
   },
   "gameplay_timing": {
     "theme_source_commit": "a10df87d70",

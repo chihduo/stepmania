@@ -124,6 +124,42 @@
   ],
   "files": [
     {
+      "file": "Docs/media/footnotes-dancer-stacked.png",
+      "sha256": "15b6f970b7060a4acbd1e819f304b4f7b2388d308dc19eb48b3f9960388b626e",
+      "bytes": 103070,
+      "size": [
+        1280,
+        720
+      ],
+      "frames": 1,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c"
+    },
+    {
+      "file": "Docs/media/footnotes-dancer.png",
+      "sha256": "6e463f2205173d508500002a021609f0c5119dbfcb9fa4aa7f19bf7f418b4270",
+      "bytes": 130341,
+      "size": [
+        1280,
+        720
+      ],
+      "frames": 1,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c"
+    },
+    {
+      "file": "Docs/media/converted-chart-names.png",
+      "sha256": "abc78cf95506ea57a0cdc7ca3258e1a50fb51e201023c58723e325b05884e95e",
+      "bytes": 243663,
+      "size": [
+        1280,
+        720
+      ],
+      "frames": 1,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c"
+    },
+    {
       "file": "Docs/media/gameplay.png",
       "sha256": "654ad61f810a9da7f1fe7e72660c3b16faab428fd509ec30a048f5dd2ef45b3c",
       "bytes": 853895,
@@ -135,8 +171,10 @@
     },
     {
       "file": "Docs/media/evaluation.png",
-      "sha256": "1b1c8669dd2a62e324d8d00f14c77f78321c024aa2ec175fb239323857beaab4",
-      "bytes": 182035,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c",
+      "sha256": "4078092010804b919be61f388a5591384cf429f29073923b936f3094fc804d30",
+      "bytes": 188347,
       "size": [
         1280,
         720
@@ -145,8 +183,10 @@
     },
     {
       "file": "Docs/media/replay.png",
-      "sha256": "50671c1c6bbf6cf66ed38c6dd1ffd8cd5835c9aa8c7411a44b3d0fac925bbb82",
-      "bytes": 860271,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c",
+      "sha256": "464ec01d42420b50e9d338dfaa95e43ed944e4d2d0b3896168c002b9290f86f2",
+      "bytes": 811587,
       "size": [
         1280,
         720
@@ -179,8 +219,10 @@
     },
     {
       "file": "Docs/theme-preview/chiikawa/native/title.png",
-      "sha256": "d943f0e6e8d7c65cfa34b16091f8f3836c29731f7445eb6af072b13b2b6e1021",
-      "bytes": 247799,
+      "capture_date": "2026-12-16",
+      "engine_build_identifier": "StepMania6.0-git-9dfd6a7c1c",
+      "sha256": "4f9b07639c30aff4fd2a78e3b7e6edfa61042281605370f19140fe33cbea2d85",
+      "bytes": 216655,
       "size": [
         1280,
         720
@@ -226,7 +268,8 @@
     "PNG screenshots retain the captured pixels unchanged.",
     "Gameplay GIF is seconds 18\u201330 of the raw recording, scaled to 800x450 at nominal 8 fps; GIF delay rounding produces 12.01 seconds. MP4 is 40 seconds at 960x540 and 24 fps.",
     "Title GIF is the finished transparent sprite-animation preview from 2026-11-08, not a game-window recording.",
-    "The 4:3 title capture is from 2026-11-08; the other refreshed PNGs are from 2026-11-09.",
+    "The 4:3 title capture is from 2026-11-08. File-specific dates and build identifiers override the original November recording metadata.",
+    "The 2026-12-16 evaluation and replay show a new Live Speed Demo run. The top-level play, source replay and capture events describe the original video.",
     "Windows x64, physical input devices and audible synchronization are not verified by these captures."
   ]
 }

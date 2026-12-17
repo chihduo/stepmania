@@ -6,9 +6,30 @@ StepMania 6 is a rhythm game for playing and practicing dance charts with a keyb
 
 The default **Chiikawa** interface has cream and pastel menus, character illustrations, and an animated title screen.
 
-[Download for Windows x64](#install-on-windows-x64) · [Playback controls](#playback-controls) · [Watch the dancer](#watch-the-dancer) · [Convert a chart for pad play](#convert-a-chart-for-pad-play) · [Record and replay](#record-and-replay) · [Build from source](#build-from-source)
+![StepMania 6 title menu with Game Start selected, Upload Statistics directly below it, and the dancing trio on the right.](Docs/theme-preview/chiikawa/native/title.png)
 
-![StepMania 6 title menu with the default Chiikawa interface and dancing trio.](Docs/theme-preview/chiikawa/native/title.png)
+## Table of contents
+
+- [Features](#features)
+- [Install on Windows x64](#install-on-windows-x64)
+- [Playback controls](#playback-controls)
+  - [Open the modifier menus](#open-the-modifier-menus)
+- [Online play statistics](#online-play-statistics)
+- [Watch the dancer](#watch-the-dancer)
+- [Convert a chart for pad play](#convert-a-chart-for-pad-play)
+  - [Adjust density and music rate](#adjust-density-and-music-rate)
+  - [Read a converted chart name](#read-a-converted-chart-name)
+  - [Keep or delete a version](#keep-or-delete-a-version)
+- [Hear your steps](#hear-your-steps)
+- [Record and replay](#record-and-replay)
+- [Review your performance](#review-your-performance)
+  - [Tap timing](#tap-timing)
+  - [Play counts and scores](#play-counts-and-scores)
+  - [Life history](#life-history)
+- [Appearance and backgrounds](#appearance-and-backgrounds)
+- [Update a portable installation](#update-a-portable-installation)
+- [Build from source](#build-from-source)
+- [Documentation and credits](#documentation-and-credits)
 
 ## Features
 
@@ -70,7 +91,10 @@ Choose **Upload Statistics** on the title menu to send new play records and bann
 thumbnails to your [online dashboard](https://github.com/chihduo/stepmania-dashboard).
 GitHub Actions calculates the statistics and updates GitHub Pages. Uploads are
 manual, and Windows stores the connection token in Credential Manager.
-See [dashboard setup and history preservation](Docs/DashboardUpload.md).
+
+On a fresh installation, uploads are disabled. Follow the [dashboard setup guide](Docs/DashboardUpload.md) to connect your repository and preserve your existing history. Once configured, choose **Upload / Retry** to send your records or **Open Dashboard** to view them.
+
+![Upload Statistics before setup, with Upload / Retry highlighted above Set GitHub Token, Open Dashboard, Open Build Log, and Back.](Docs/theme-preview/chiikawa/native/dashboard-upload.png)
 
 ## Watch the dancer
 
@@ -93,6 +117,8 @@ Dance Single, Dance Double, Pump Single and Pump Double are supported. When two 
 | Mouse wheel over the dancer | Zoom the dancer in or out |
 | Home | Restore the rear 45-degree view |
 | Esc or the pad’s Back button | Return to the same song and difficulty |
+
+Both views below show **Springtime** paused at **0:07**. Press **L** while paused to compare the same step in each layout.
 
 | Dancer above arrows (default) | Side by side |
 | --- | --- |
@@ -138,7 +164,7 @@ At **1.25×**, two steps that are 250 ms apart at normal speed (**1.00×**) arri
 
 The tag starts with the source difficulty or Edit description. On the “God Knows...” wheel, `KB Edit - S4 B6` is the keyboard conversion at normal speed. `S4` allows up to four panel presses per second averaged over four seconds. `B6` allows up to six in any one second. The **6** in the box to the right is the converted chart’s meter.
 
-![God Knows song wheel showing the converted Hard chart at meter 5 and KB Edit at meter 6, alongside their source charts at meters 9 and 13.](Docs/media/converted-chart-names.png)
+![Song wheel with the converted Hard chart selected at meter 5, the converted KB Edit at meter 6, and the illustration to the left of the chart list.](Docs/media/converted-chart-names.png)
 
 The pad conversion reads `Hard - S3 B5 1.25x`. Rates above or below normal always appear. To show `1.00x` at normal speed too, turn on **Options → Advanced Options → Show 1.00x on converted charts**. The setting also applies to previously saved versions.
 
