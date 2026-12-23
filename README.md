@@ -6,6 +6,8 @@ StepMania 6 is a rhythm game for playing and practicing dance charts with a keyb
 
 The default **Chiikawa** interface has cream and pastel menus, character illustrations, and an animated title screen.
 
+**Windows x64** · [Download the portable ZIP](https://github.com/chihduo/stepmania/releases/latest/download/StepMania-6.0-windows-x64-portable.zip) · [Get the updater for an existing installation](https://github.com/chihduo/stepmania/releases/latest/download/Update-StepMania.exe) · [Release notes](https://github.com/chihduo/stepmania/releases/latest)
+
 ![StepMania 6 title menu with Game Start selected, Upload Statistics directly below it, and the dancing trio on the right.](Docs/theme-preview/chiikawa/native/title.png)
 
 ## Table of contents
@@ -39,22 +41,21 @@ The default **Chiikawa** interface has cream and pastel menus, character illustr
 - **Record and review a performance.** Watch single-player recordings with their original judgments, score, combo, life history, and speed changes.
 - **Publish your play statistics.** Upload records and banner thumbnails from the title menu to a GitHub Pages dashboard.
 - **Track your life meter.** Follow the live graph during a song and inspect the complete history on the results screen.
+- **Update your portable copy.** Preview the download size and file changes, install a release, or restore your previous build. Your songs, scores and converted charts stay in place.
 - **Browse without losing your place.** Changing the song-selection sort keeps the highlighted song selected when it is available in the new sort.
 
 ## Install on Windows x64
 
-If you already have `StepMania-6.0-windows-x64-portable.zip`, extract it and start at step 4. Existing players can follow [Update a portable installation](#update-a-portable-installation) to keep their songs and profiles.
+Already playing? See [Update a portable installation](#update-a-portable-installation) to keep your songs, scores and settings.
 
-1. Open [Windows portable builds](https://github.com/chihduo/stepmania/actions/workflows/ci.yml?query=branch%3Amain) and select a successful **main** run with a downloadable artifact.
-2. Download **StepMania-windows-x64-\<run\>.\<attempt\>** from its **Artifacts** section. GitHub may require you to sign in.
-3. Extract the download, then extract the `StepMania-6.0-windows-x64-portable.zip` inside it. A `.sha256` checksum file is included.
-4. Launch **`StepMania/Program/StepMania.exe`**. Keep the entire extracted folder together, including `Portable.ini`, which keeps settings and profiles inside this installation.
-5. Add song packs under **`StepMania/Songs/`**, using the structure `Songs/<pack>/<song>/`. Restart the game after adding songs.
-6. Open **Options** to configure your keyboard or dance pad, then choose **Game Start**, a song, and a difficulty.
+1. Download the [latest Windows x64 portable ZIP](https://github.com/chihduo/stepmania/releases/latest/download/StepMania-6.0-windows-x64-portable.zip). No GitHub account or installer is needed.
+2. Extract the portable ZIP and launch **`StepMania/Program/StepMania.exe`**. Keep the entire extracted folder together, including `Portable.ini`, which keeps settings and profiles inside this installation.
+3. Add song packs under **`StepMania/Songs/`**, using the structure `Songs/<pack>/<song>/`. Restart the game after adding songs.
+4. Open **Options** to configure your keyboard or dance pad, then choose **Game Start**, a song, and a difficulty.
 
 If a song has only Pump charts and is missing in Dance mode, turn on **Options → Advanced Options → Autogen Steps**. StepMania can then generate a Dance chart from the existing steps.
 
-Each GitHub build corresponds to the commit shown on its workflow run. Download artifacts are retained for 30 days. If none are available, use the [source-build instructions](#build-from-source); repository maintainers can also start a build with **Run workflow**.
+The Windows build and updater are unsigned. For checksums and release notes, see the [latest release](https://github.com/chihduo/stepmania/releases/latest).
 
 ## Playback controls
 
@@ -247,9 +248,13 @@ Use **Options → Theme Options → Fancy UI Background** to enable or disable t
 
 ## Update a portable installation
 
-Close the game and back up your installation. Extract the new package into a separate folder, then copy **`Program/`**, **`Scripts/`**, **`Themes/`**, and **`BackgroundEffects/`** into your existing game folder, replacing matching files. Copy **`Data/Defaults.ini`** for the default settings and **`Data/Footnotes/`** for the dancer and chart converter. Updating **`Docs/`** is optional.
+1. Close StepMania. Open the folder containing `Portable.ini` and the `Program` folder.
+2. Double-click **Update StepMania.exe**. If your copy predates the updater, [download Update-StepMania.exe](https://github.com/chihduo/stepmania/releases/latest/download/Update-StepMania.exe) once, place it beside `Portable.ini` and run it there.
+3. Review the installed and available builds, changed file count and download size. Choose **Yes** to install. Wait for the success message before starting the game.
 
-Keep **`Save/`**, **`Songs/`**, **`Screenshots/`**, **`Logs/`**, and **`Portable.ini`**, along with any other personal content. `Save/` holds settings, profiles, play history, recordings, and your generated pad charts. Back up custom theme or script edits before replacing files. Archive any logs you want to retain, since normal startup rewrites the standard log files.
+The updater downloads a smaller patch when one covers all the changes. Your first update may need the full ZIP and may flag files from an older build as possible local edits. Review the warning before replacing any customized files. Songs, settings, profiles, recordings, converted charts, screenshots and video backups stay in place.
+
+**To undo an update**, close the game and choose **Restore previous build** in the updater. Keep the `.stepmania-updater` folder for recovery. If an update is interrupted, run the updater again before playing. See [Windows updates and recovery](Docs/WindowsPortablePipeline.md#for-players) for details.
 
 ## Build from source
 
@@ -258,13 +263,13 @@ git clone --branch main https://github.com/chihduo/stepmania.git
 cd stepmania
 ```
 
-On Windows, install Visual Studio 2022 with C++ tools, CMake, Git, and PowerShell 7, then run:
+For the Windows portable build, install Visual Studio 2022 with C++ tools, CMake, Git, PowerShell 7 and Go 1.26.x. Run the pipeline from the repository root.
 
 ```powershell
 pwsh -File ci/Invoke-WindowsPortablePipeline.ps1
 ```
 
-The pipeline builds an x64 Release executable and checks the portable layout, Windows version metadata, video thumbnail decoding, Lua export and default theme. It writes the ZIP and checksum to `out/`. See the [Windows build guide](Docs/WindowsPortablePipeline.md) for details. For Linux and macOS source builds, see the [CMake guide](Build/README.md) and [build/install notes](Build/INSTALL.md).
+The pipeline builds an x64 Release executable and checks the portable layout, Windows version metadata, video thumbnail decoding, Lua export and default theme. It tests and bundles the standalone updater and writes the ZIP, checksum and build manifest to `out/`. See the [Windows build guide](Docs/WindowsPortablePipeline.md) for details. For Linux and macOS source builds, see the [CMake guide](Build/README.md) and [build/install notes](Build/INSTALL.md).
 
 ## Documentation and credits
 

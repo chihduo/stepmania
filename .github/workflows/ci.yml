@@ -4,35 +4,102 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this main build as the latest Windows update
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-portable-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-portable-${{ github.workflow }}-${{ github.ref }}-${{ inputs.publish || false }}
+  cancel-in-progress: ${{ !inputs.publish }}
 
 jobs:
   windows-portable:
     name: Build, smoke test, and package Windows x64
     runs-on: windows-2022
     timeout-minutes: 45
+    outputs:
+      build: ${{ steps.version.outputs.build }}
 
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Go for the standalone updater
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+          cache: false
+
+      - name: Identify build
+        id: version
+        shell: pwsh
+        run: '"build=$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT'
 
       - name: Build, test, and create portable archive
         shell: pwsh
-        run: ./ci/Invoke-WindowsPortablePipeline.ps1
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if ($env:PUBLISH -eq 'true') {
+            ./ci/Invoke-WindowsPortablePipeline.ps1 -PreviousManifest latest
+          } else {
+            ./ci/Invoke-WindowsPortablePipeline.ps1
+          }
 
       - name: Upload portable build
         uses: actions/upload-artifact@v6
         with:
-          name: StepMania-windows-x64-${{ github.run_number }}.${{ github.run_attempt }}
+          name: StepMania-windows-x64-${{ steps.version.outputs.build }}
           path: |
             out/StepMania-6.0-windows-x64-portable.zip
             out/StepMania-6.0-windows-x64-portable.zip.sha256
+            out/StepMania-build.json
+            out/StepMania-from-*.zip
+            out/Update-StepMania.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
+
+  release:
+    name: Publish Windows update
+    needs: windows-portable
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish &&
+      github.repository == 'chihduo/stepmania' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: StepMania-windows-x64-${{ needs.windows-portable.outputs.build }}
+          digest-mismatch: error
+
+      - name: Publish all assets together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.windows-portable.outputs.build }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check StepMania-6.0-windows-x64-portable.zip.sha256
+          test -s Update-StepMania.exe
+          jq -e --arg build "$BUILD" --arg sha "$GITHUB_SHA" \
+            '.build == $build and .commit == $sha and .format == 1' StepMania-build.json
+          base=$(jq -r '.from // empty' StepMania-build.json)
+          if [[ -n "$base" ]]; then
+            test -s "StepMania-from-$base.zip"
+          fi
+          tag="windows-$BUILD"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "StepMania 6.0 for Windows x64 · $BUILD" \
+            --notes "For a new installation, extract the portable ZIP. For an existing installation, close StepMania, place Update-StepMania.exe beside Portable.ini and run it. The updater previews the changes, chooses the download and keeps a backup for Restore previous build. See the [Windows guide](https://github.com/chihduo/stepmania/blob/$GITHUB_SHA/Docs/WindowsPortablePipeline.md) for details." \
+            ./*.zip ./*.sha256 StepMania-build.json Update-StepMania.exe
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

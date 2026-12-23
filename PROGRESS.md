@@ -949,3 +949,11 @@ Verified the Chiikawa conversion panel and both preview layouts at 4:3 and 16:9 
 ## Song wheel illustration placement
 
 Verified six rows and cursor movement in the song wheel at 16:9 and 4:3. The Chiikawa layout tests cover six display widths.
+
+## Windows portable updater
+
+Built the standalone updater and tested a 34.1 → 40.1 upgrade and restore on
+disposable copies of the original Windows artifacts. The patch carried 14
+runtime files (5.5 MiB). All managed hashes matched in both directions on
+Linux and under Wine. The Windows workflow now runs the updater tests and has
+an opt-in [release step](Docs/WindowsPortablePipeline.md#publishing-an-update).

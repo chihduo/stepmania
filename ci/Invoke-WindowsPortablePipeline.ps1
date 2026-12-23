@@ -5,7 +5,8 @@ param(
     [ValidateSet("Release")]
     [string] $Configuration = "Release",
     [ValidateRange(1, 64)]
-    [int] $Parallel = 2
+    [int] $Parallel = 2,
+    [string] $PreviousManifest = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -106,12 +107,43 @@ Set-Content -LiteralPath (Join-Path $stagingPath "Portable.ini") -Value @(
 & (Join-Path $PSScriptRoot "Test-WindowsPortable.ps1") `
     -PortableRoot $stagingPath
 
-Push-Location $outputPath
+$go = Get-Command go -ErrorAction Stop
+$git = Get-Command git -ErrorAction Stop
+$commit = (& $git.Source -C $repoRoot rev-parse HEAD)
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not determine the StepMania commit."
+}
+$buildId = if ($env:GITHUB_RUN_NUMBER -and $env:GITHUB_RUN_ATTEMPT) {
+    "$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+}
+else {
+    "0.0"
+}
+$updaterPath = Join-Path $stagingPath "Update StepMania.exe"
+$packArgs = @(
+    "run", "./cmd/pack",
+    "-root", $stagingPath, "-out", $outputPath,
+    "-build", $buildId, "-commit", $commit
+)
+if ($PreviousManifest) {
+    $base = if ($PreviousManifest -eq "latest") {
+        "latest"
+    }
+    else {
+        (Resolve-Path -LiteralPath $PreviousManifest).Path
+    }
+    $packArgs += @("-base", $base)
+}
+
+Push-Location (Join-Path $repoRoot "Utils/Updater")
 try {
-    Compress-Archive `
-        -LiteralPath (Split-Path $stagingPath -Leaf) `
-        -DestinationPath $archivePath `
-        -CompressionLevel Optimal
+    Invoke-ExternalCommand -FilePath $go.Source -ArgumentList @("test", "-count=1", "./...")
+    Invoke-ExternalCommand -FilePath $go.Source -ArgumentList @(
+        "build", "-trimpath", "-ldflags", "-s -w -H=windowsgui",
+        "-o", $updaterPath, "./cmd/update"
+    )
+    Invoke-ExternalCommand -FilePath $go.Source -ArgumentList $packArgs
+    Copy-Item -LiteralPath $updaterPath -Destination (Join-Path $outputPath "Update-StepMania.exe") -Force
 }
 finally {
     Pop-Location
@@ -135,7 +167,8 @@ if ($env:GITHUB_STEP_SUMMARY) {
 ## Windows portable build
 
 - Build: MSVC 2022, x64, static C/C++ runtime, Release
-- Automated test: portable layout, x64 PE, 6.0 version metadata, and Chiikawa startup/Lua export
+- Build ID: $buildId ($commit)
+- Automated tests: portable layout, x64 PE, version metadata, Chiikawa startup/Lua export, updater recovery, and archive integrity
 - Archive: $(Split-Path $archivePath -Leaf)
 - SHA-256: $archiveHash
 "@
